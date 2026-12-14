@@ -1,0 +1,309 @@
+import { useCallback } from 'react';
+import { useCarHisabStore } from './hooks/useCarHisabStore';
+import { BottomNav } from './components/BottomNav';
+import { SplashScreen } from './screens/SplashScreen';
+import { LanguageSelectScreen } from './screens/LanguageSelectScreen';
+import { LoginScreen } from './screens/LoginScreen';
+import { ProfileSetupScreen } from './screens/ProfileSetupScreen';
+import { NidVerifyScreen } from './screens/NidVerifyScreen';
+import { DashboardScreen } from './screens/DashboardScreen';
+import { AddTripScreen } from './screens/AddTripScreen';
+import { AllTripsScreen } from './screens/AllTripsScreen';
+import { BookingsScreen } from './screens/BookingsScreen';
+import { VehicleDocumentsScreen } from './screens/VehicleDocumentsScreen';
+import { SubscriptionScreen } from './screens/SubscriptionScreen';
+import { ThemeSettingsScreen } from './screens/ThemeSettingsScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
+
+export function App() {
+  const store = useCarHisabStore();
+
+  const handleSplashFinished = useCallback(() => {
+    if (store.userProfile.isLoggedIn) {
+      store.navigateTo('DASHBOARD');
+    } else if (store.userProfile.isProfileCompleted) {
+      store.navigateTo('LOGIN');
+    } else {
+      store.navigateTo('LANGUAGE_SELECT');
+    }
+  }, [store]);
+
+  const showBottomNav =
+    store.currentScreen === 'DASHBOARD' ||
+    store.currentScreen === 'ADD_TRIP' ||
+    store.currentScreen === 'ALL_TRIPS' ||
+    store.currentScreen === 'SETTINGS';
+
+  return (
+    <div className="min-h-screen bg-white text-black transition-colors dark:bg-black dark:text-white">
+      {store.currentScreen === 'SPLASH' && (
+        <SplashScreen language={store.language} onFinished={handleSplashFinished} />
+      )}
+
+      {store.currentScreen === 'LANGUAGE_SELECT' && (
+        <LanguageSelectScreen
+          selectedLanguage={store.language}
+          onSelectLanguage={store.setLanguage}
+          onContinue={() => store.navigateTo('LOGIN')}
+        />
+      )}
+
+      {store.currentScreen === 'LANGUAGE_SETTINGS' && (
+        <LanguageSelectScreen
+          selectedLanguage={store.language}
+          isSettingsMode
+          onSelectLanguage={store.setLanguage}
+          onContinue={() => store.navigateTo('SETTINGS')}
+        />
+      )}
+
+      {store.currentScreen === 'LOGIN' && (
+        <LoginScreen
+          language={store.language}
+          savedEmail={store.userProfile.savedEmail}
+          rememberEmail={store.userProfile.rememberEmail}
+          isCloudSyncing={store.isCloudSyncing}
+          onRememberEmailChange={store.updateRememberEmail}
+          onLoginSuccess={store.loginSuccess}
+          onSignUpSuccess={store.signUpSuccess}
+          onGoogleSignIn={() => {
+            void store.signInWithGoogle();
+          }}
+          onGuestSignIn={() => {
+            if (store.userProfile.isProfileCompleted) {
+              store.navigateTo('DASHBOARD');
+            } else {
+              store.navigateTo('PROFILE_SETUP');
+            }
+          }}
+          onToast={store.showToast}
+        />
+      )}
+
+      {store.currentScreen === 'NID_VERIFY' && (
+        <NidVerifyScreen
+          language={store.language}
+          initialFront={store.userProfile.nidFrontAttached}
+          initialBack={store.userProfile.nidBackAttached}
+          initialSelfie={store.userProfile.selfieAttached}
+          onVerificationSubmitted={(f, b, s) => {
+            store.updateNidStatus(f, b, s);
+            store.navigateTo('PROFILE_SETUP');
+          }}
+          onSkip={() => store.navigateTo('PROFILE_SETUP')}
+        />
+      )}
+
+      {store.currentScreen === 'PROFILE_SETUP' && (
+        <ProfileSetupScreen
+          language={store.language}
+          initialProfile={store.userProfile}
+          onSaveProfile={(carName, carModel, carNumber, driverName, phone, email) => {
+            store.updateProfile(carName, carModel, carNumber, driverName, phone, email);
+            store.navigateTo('DASHBOARD');
+          }}
+        />
+      )}
+
+      {store.currentScreen === 'DASHBOARD' && (
+        <DashboardScreen
+          language={store.language}
+          userProfile={store.userProfile}
+          allTrips={store.allTrips}
+          selectedMonthOffset={store.selectedMonthOffset}
+          monthlySummary={store.monthlySummary}
+          onChangeMonthOffset={store.changeMonthOffset}
+          onSelectMonthYear={store.selectMonthYear}
+          onResetToCurrentMonth={store.resetToCurrentMonth}
+          onAddTripClick={() => store.navigateTo('ADD_TRIP')}
+          onOpenSettings={() => store.navigateTo('SETTINGS')}
+          onOpenBookings={() => store.navigateTo('BOOKINGS')}
+          onOpenVehicleDocs={() => store.navigateTo('DOCUMENTS_SERVICES')}
+          onOpenMonthTrips={store.navigateToAllTripsMonth}
+          onUpdateTrip={(t) => {
+            const res = store.updateTrip(t);
+            if (res.ok) store.showToast(store.language === 'BANGLA' ? 'ট্রিপ আপডেট হয়েছে' : 'Trip updated');
+            else if (res.error) store.showToast(res.error);
+          }}
+          onSaveQuickProfile={(driverName, carNumber, carModel) => {
+            store.updateProfile(
+              store.userProfile.carName,
+              carModel,
+              carNumber,
+              driverName,
+              store.userProfile.driverPhone,
+              store.userProfile.driverEmail,
+            );
+            store.showToast(store.language === 'BANGLA' ? 'প্রোফাইল আপডেট হয়েছে' : 'Profile updated');
+          }}
+        />
+      )}
+
+      {store.currentScreen === 'ADD_TRIP' && (
+        <AddTripScreen
+          language={store.language}
+          tripDate={store.tripDate}
+          tripPlace={store.tripPlace}
+          rentInput={store.rentInput}
+          gratuityInput={store.gratuityInput}
+          maintenanceInput={store.maintenanceInput}
+          kmInput={store.kmInput}
+          descInput={store.descInput}
+          calculatedIncome={store.calculatedIncome}
+          calculatedProfit={store.calculatedProfit}
+          onDateChange={store.setTripDate}
+          onPlaceChange={store.setTripPlace}
+          onRentChange={store.setRentInput}
+          onGratuityChange={store.setGratuityInput}
+          onMaintenanceChange={store.setMaintenanceInput}
+          onKmChange={store.setKmInput}
+          onDescChange={store.setDescInput}
+          onSaveTrip={() => {
+            const res = store.saveTrip();
+            if (res.ok) {
+              store.showToast(
+                store.language === 'BANGLA'
+                  ? 'ট্রিপ সফলভাবে সংরক্ষিত হয়েছে!'
+                  : 'Trip saved successfully!',
+              );
+            } else if (res.error) {
+              store.showToast(res.error);
+            }
+          }}
+          onBack={() => store.navigateTo('DASHBOARD')}
+        />
+      )}
+
+      {store.currentScreen === 'ALL_TRIPS' && (
+        <AllTripsScreen
+          language={store.language}
+          allTrips={store.allTrips}
+          initialFolder={store.allTripsTargetFolder}
+          onClearInitialFolder={store.clearAllTripsTargetFolder}
+          onUpdateTrip={(t) => {
+            const res = store.updateTrip(t);
+            if (res.ok) store.showToast(store.language === 'BANGLA' ? 'ট্রিপ আপডেট হয়েছে' : 'Trip updated');
+            else if (res.error) store.showToast(res.error);
+          }}
+          onDeleteTrip={(t) => {
+            store.deleteTrip(t);
+            store.showToast(store.language === 'BANGLA' ? 'ট্রিপ মুছে ফেলা হয়েছে' : 'Trip deleted');
+          }}
+          onExportTrips={store.performExport}
+        />
+      )}
+
+      {store.currentScreen === 'BOOKINGS' && (
+        <BookingsScreen
+          language={store.language}
+          bookings={store.allBookings}
+          onAddBooking={store.addBooking}
+          onUpdateStatus={store.updateBookingStatus}
+          onDeleteBooking={store.deleteBooking}
+          onConvertToTrip={(b, g, m, km) => {
+            const res = store.convertBookingToTrip(b, g, m, km);
+            if (res.ok) {
+              store.showToast(
+                store.language === 'BANGLA'
+                  ? 'বুকিং ট্রিপ হিসেবে সংরক্ষিত হয়েছে!'
+                  : 'Booking converted to trip!',
+              );
+            } else if (res.error) {
+              store.showToast(res.error);
+            }
+          }}
+          onToast={store.showToast}
+          onBack={() => store.navigateTo('DASHBOARD')}
+        />
+      )}
+
+      {store.currentScreen === 'DOCUMENTS_SERVICES' && (
+        <VehicleDocumentsScreen
+          language={store.language}
+          documents={store.vehicleDocuments}
+          mobilService={store.mobilServiceInfo}
+          onUpdateDocuments={store.updateVehicleDocuments}
+          onUpdateMobilService={store.updateMobilService}
+          onLogMobilChanged={store.logMobilChanged}
+          onUpdateOdometer={store.updateOdometer}
+          onBack={() => store.navigateTo('DASHBOARD')}
+        />
+      )}
+
+      {store.currentScreen === 'SUBSCRIPTION' && (
+        <SubscriptionScreen
+          language={store.language}
+          isFreeTrialActive={store.userProfile.isFreeTrialActive}
+          userUniqueId={store.userProfile.userUniqueKey}
+          currentPlanName={store.userProfile.currentPlanName}
+          expiryDateMillis={store.userProfile.subscriptionExpiryMillis}
+          trxId={store.trxId}
+          screenshotAttached={store.screenshotAttached}
+          onTrxIdChange={store.setTrxId}
+          onScreenshotToggle={() => store.setScreenshotAttached((v) => !v)}
+          onSubmitVerification={store.submitPaymentVerification}
+          onActivateWithKey={store.activateWithAdminKey}
+          onToggleStatusDemo={store.toggleSubscriptionDemo}
+          onToast={store.showToast}
+          onBack={() => store.navigateTo('SETTINGS')}
+        />
+      )}
+
+      {store.currentScreen === 'THEME_SETTINGS' && (
+        <ThemeSettingsScreen
+          language={store.language}
+          themeMode={store.themeMode}
+          onThemeModeChange={store.setThemeMode}
+          onBack={() => store.navigateTo('SETTINGS')}
+        />
+      )}
+
+      {store.currentScreen === 'SETTINGS' && (
+        <SettingsScreen
+          language={store.language}
+          themeMode={store.themeMode}
+          userProfile={store.userProfile}
+          trips={store.allTrips}
+          lastBackupTime={store.lastBackupTime}
+          onLanguageChange={store.setLanguage}
+          onThemeModeChange={store.setThemeMode}
+          onUpdateProfile={(cn, cm, cnum, dn, ph, em) => {
+            store.updateProfile(cn, cm, cnum, dn, ph, em);
+            store.showToast(store.language === 'BANGLA' ? 'প্রোফাইল সংরক্ষিত হয়েছে' : 'Profile saved');
+          }}
+          onUpdateProfilePhoto={store.updateProfilePhoto}
+          onExportTrips={store.performExport}
+          onExportBackupJson={store.exportLocalBackupJson}
+          onRestoreBackupJson={store.restoreLocalBackupJson}
+          onOpenBookings={() => store.navigateTo('BOOKINGS')}
+          onOpenVehicleDocs={() => store.navigateTo('DOCUMENTS_SERVICES')}
+          onOpenSubscription={() => store.navigateTo('SUBSCRIPTION')}
+          onOpenLanguageSettings={() => store.navigateTo('LANGUAGE_SETTINGS')}
+          cloudUserEmail={store.firebaseUser?.email ?? null}
+          isCloudSyncing={store.isCloudSyncing}
+          onSyncToCloud={() => {
+            void store.syncNowToCloud();
+          }}
+          onLogout={store.logout}
+          onToast={store.showToast}
+        />
+      )}
+
+      {showBottomNav && (
+        <BottomNav
+          currentScreen={store.currentScreen}
+          language={store.language}
+          onNavigate={store.navigateTo}
+        />
+      )}
+
+      {store.toastMessage && (
+        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-black bg-black px-4 py-2.5 text-xs font-bold text-white shadow-xl dark:border-white dark:bg-white dark:text-black">
+          {store.toastMessage}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;

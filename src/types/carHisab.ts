@@ -1,0 +1,162 @@
+export type AppLanguage = 'BANGLA' | 'ENGLISH' | 'HINDI' | 'TAMIL' | 'URDU';
+
+export type AppThemeMode = 'DARK' | 'LIGHT' | 'SYSTEM';
+
+export type AppScreen =
+  | 'SPLASH'
+  | 'LANGUAGE_SELECT'
+  | 'LOGIN'
+  | 'NID_VERIFY'
+  | 'PROFILE_SETUP'
+  | 'DASHBOARD'
+  | 'ADD_TRIP'
+  | 'ALL_TRIPS'
+  | 'SUBSCRIPTION'
+  | 'SETTINGS'
+  | 'LANGUAGE_SETTINGS'
+  | 'THEME_SETTINGS'
+  | 'DOCUMENTS_SERVICES'
+  | 'BOOKINGS';
+
+export type TripFilter = 'ALL' | 'TODAY' | 'THIS_MONTH' | 'PROFIT' | 'LOSS';
+
+export type ExportFormat = 'PDF' | 'CSV';
+
+export type ExportScope = 'ALL' | 'CURRENT_MONTH' | 'FILTERED';
+
+export interface TripEntity {
+  id: number;
+  userId: string;
+  vehicleId: string;
+  dateMillis: number;
+  dateString: string;
+  place: string;
+  rent: number;
+  gratuity: number;
+  maintenanceCost: number;
+  kmDriven: number;
+  description: string;
+  passengerName: string;
+  passengerPhone: string;
+  income: number;
+  profit: number;
+}
+
+export type BookingStatus = 'CONFIRMED' | 'PENDING' | 'COMPLETED' | 'CANCELLED';
+
+export interface BookingEntity {
+  id: number;
+  passengerName: string;
+  passengerPhone: string;
+  pickupLocation: string;
+  dropLocation: string;
+  tripDateMillis: number;
+  tripDateString: string;
+  tripTimeString: string;
+  totalFare: number;
+  advancePaid: number;
+  dueFare: number;
+  status: BookingStatus;
+  notes: string;
+  createdAtMillis: number;
+}
+
+export interface DayTrend {
+  dayOfMonth: number;
+  dateLabel: string;
+  income: number;
+  expense: number;
+  profit: number;
+  tripsCount: number;
+}
+
+export interface WeekTrend {
+  weekNumber: number;
+  weekLabel: string;
+  dateRangeLabel: string;
+  income: number;
+  expense: number;
+  profit: number;
+  tripsCount: number;
+}
+
+export interface MonthlySummaryData {
+  year: number;
+  month: number;
+  monthName: string;
+  totalGrossRent: number;
+  totalIncome: number;
+  totalMaintenance: number;
+  totalGratuity: number;
+  totalExpense: number;
+  totalProfit: number;
+  profitMargin: number;
+  totalTrips: number;
+  totalKm: number;
+  avgProfitPerTrip: number;
+  peakEarningDate: string;
+  peakEarningAmount: number;
+  dailyTrends: DayTrend[];
+  weeklyTrends: WeekTrend[];
+  cumulativeProfits: Array<{ label: string; value: number }>;
+  hasTrips: boolean;
+}
+
+export interface VehicleDocuments {
+  taxTokenExpiryMillis: number;
+  taxTokenNumber: string;
+  fitnessExpiryMillis: number;
+  fitnessNumber: string;
+  routePermitExpiryMillis: number;
+  routePermitNumber: string;
+  insuranceExpiryMillis: number;
+  insuranceNumber: string;
+  drivingLicenseExpiryMillis: number;
+  drivingLicenseNumber: string;
+}
+
+export interface MobilServiceInfo {
+  currentOdometerKm: number;
+  lastMobilChangeKm: number;
+  mobilChangeIntervalKm: number;
+  lastMobilChangeDateMillis: number;
+  mobilBrandGrade: string;
+  lastBrakeCheckKm: number;
+  lastAirFilterKm: number;
+  lastGearOilKm: number;
+  generalNotes: string;
+}
+
+export interface UserProfile {
+  carName: string;
+  carModel: string;
+  carNumber: string;
+  driverName: string;
+  driverNameBangla: string;
+  driverNameEnglish: string;
+  birthDate: string;
+  driverPhone: string;
+  driverEmail: string;
+  profileImageUri: string | null;
+  rememberEmail: boolean;
+  savedEmail: string;
+  nidFrontAttached: boolean;
+  nidBackAttached: boolean;
+  selfieAttached: boolean;
+  isProfileCompleted: boolean;
+  isLoggedIn: boolean;
+  isFreeTrialActive: boolean;
+  trialMonthsRemaining: number;
+  registrationDateMillis: number;
+  subscriptionExpiryMillis: number;
+  userUniqueKey: string;
+  currentPlanName: string;
+}
+
+export interface DashboardStats {
+  todayIncome: number;
+  monthIncome: number;
+  monthProfit: number;
+  totalTrips: number;
+  totalKm: number;
+}

@@ -1,0 +1,651 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import { OperationType, db, handleFirestoreError } from '../firebase';
+import type {
+  AppLanguage,
+  AppThemeMode,
+  BookingEntity,
+  BookingStatus,
+  MobilServiceInfo,
+  TripEntity,
+  UserProfile,
+  VehicleDocuments,
+} from '../types/carHisab';
+
+// Blueprint-synchronized volumetric limits & regex constants
+const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+const MAX_CAR_NAME = 100;
+const MAX_CAR_MODEL = 100;
+const MAX_CAR_NUMBER = 60;
+const MAX_DRIVER_NAME = 120;
+const MAX_BIRTH_DATE = 30;
+const MAX_PHONE = 30;
+const MAX_EMAIL = 160;
+const MAX_PHOTO_URL = 500;
+const MAX_UNIQUE_KEY = 64;
+const MAX_PLAN_NAME = 120;
+const MAX_PLACE = 200;
+const MAX_DATE_STR = 40;
+const MAX_TIME_STR = 30;
+const MAX_VEHICLE_ID = 100;
+const MAX_NOTES = 500;
+const MAX_DOC_NUM = 80;
+const MAX_LOCATION = 160;
+const MAX_MOBIL_GRADE = 100;
+const MAX_TRX_ID = 80;
+
+function clampStr(value: string | null | undefined, maxLen: number): string {
+  return (value ?? '').trim().slice(0, maxLen);
+}
+
+function clampNonEmpty(value: string | null | undefined, maxLen: number, fallback: string): string {
+  const s = clampStr(value, maxLen);
+  return s.length > 0 ? s : fallback.slice(0, maxLen);
+}
+
+function clampNonNeg(value: number): number {
+  return Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+function clampId(value: string | null | undefined, fallback: string, maxLen = MAX_UNIQUE_KEY): string {
+  const cleaned = (value ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, maxLen);
+  return cleaned.length > 0 && SAFE_ID_REGEX.test(cleaned) ? cleaned : fallback;
+}
+
+function sanitizeRemotePhotoUrl(uri: string | null | undefined): string {
+  if (!uri) return '';
+  if (uri.startsWith('https://') || uri.startsWith('http://')) {
+    return uri.slice(0, MAX_PHOTO_URL);
+  }
+  return '';
+}
+
+function buildUserDocPayload(
+  uid: string,
+  profile: UserProfile,
+  language: AppLanguage,
+  themeMode: AppThemeMode,
+) {
+  return {
+    ownerId: uid,
+    carName: clampStr(profile.carName, MAX_CAR_NAME),
+    carModel: clampStr(profile.carModel, MAX_CAR_MODEL),
+    carNumber: clampStr(profile.carNumber, MAX_CAR_NUMBER),
+    driverName: clampStr(profile.driverName, MAX_DRIVER_NAME),
+    driverNameBangla: clampStr(profile.driverNameBangla, MAX_DRIVER_NAME),
+    driverNameEnglish: clampStr(profile.driverNameEnglish, MAX_DRIVER_NAME),
+    birthDate: clampStr(profile.birthDate, MAX_BIRTH_DATE),
+    driverPhone: clampStr(profile.driverPhone, MAX_PHONE),
+    driverEmail: clampStr(profile.driverEmail, MAX_EMAIL),
+    photoUrl: sanitizeRemotePhotoUrl(profile.profileImageUri),
+    nidFrontAttached: Boolean(profile.nidFrontAttached),
+    nidBackAttached: Boolean(profile.nidBackAttached),
+    selfieAttached: Boolean(profile.selfieAttached),
+    isProfileCompleted: Boolean(profile.isProfileCompleted),
+    isFreeTrialActive: Boolean(profile.isFreeTrialActive),
+    trialMonthsRemaining: Math.max(0, Math.min(120, Math.floor(profile.trialMonthsRemaining || 0))),
+    registrationDateMillis: clampNonNeg(profile.registrationDateMillis || Date.now()),
+    subscriptionExpiryMillis: clampNonNeg(profile.subscriptionExpiryMillis || 0),
+    userUniqueKey: clampId(profile.userUniqueKey, 'USR-CARHISAB'),
+    currentPlanName: clampStr(profile.currentPlanName, MAX_PLAN_NAME),
+    language,
+    themeMode,
+  };
+}
+
+function buildTripDocPayload(uid: string, trip: TripEntity) {
+  const rent = clampNonNeg(trip.rent);
+  const gratuity = clampNonNeg(trip.gratuity);
+  const maintenanceCost = clampNonNeg(trip.maintenanceCost);
+  const kmDriven = clampNonNeg(trip.kmDriven);
+  const income = rent - gratuity;
+  const profit = income - maintenanceCost;
+  return {
+    id: Math.max(1, Math.floor(trip.id || Date.now())),
+    ownerId: uid,
+    userId: clampNonEmpty(trip.userId, MAX_EMAIL, uid),
+    vehicleId: clampNonEmpty(trip.vehicleId, MAX_VEHICLE_ID, 'VH-DEFAULT'),
+    dateMillis: trip.dateMillis > 0 ? trip.dateMillis : Date.now(),
+    dateString: clampNonEmpty(trip.dateString, MAX_DATE_STR, '01 Jan 2026'),
+    place: clampNonEmpty(trip.place, MAX_PLACE, 'Trip'),
+    rent,
+    gratuity,
+    maintenanceCost,
+    kmDriven,
+    description: clampStr(trip.description, MAX_NOTES),
+    passengerName: clampStr(trip.passengerName, MAX_DRIVER_NAME),
+    passengerPhone: clampStr(trip.passengerPhone, MAX_PHONE),
+    income,
+    profit,
+  };
+}
+
+function buildBookingDocPayload(uid: string, booking: BookingEntity) {
+  const totalFare = clampNonNeg(booking.totalFare);
+  const advancePaid = clampNonNeg(booking.advancePaid);
+  return {
+    id: Math.max(1, Math.floor(booking.id || Date.now())),
+    ownerId: uid,
+    passengerName: clampNonEmpty(booking.passengerName, MAX_DRIVER_NAME, 'Passenger'),
+    passengerPhone: clampStr(booking.passengerPhone, MAX_PHONE),
+    pickupLocation: clampNonEmpty(booking.pickupLocation, MAX_LOCATION, 'Pickup'),
+    dropLocation: clampNonEmpty(booking.dropLocation, MAX_LOCATION, 'Destination'),
+    tripDateMillis: booking.tripDateMillis > 0 ? booking.tripDateMillis : Date.now(),
+    tripDateString: clampNonEmpty(booking.tripDateString, MAX_DATE_STR, '01 Jan 2026'),
+    tripTimeString: clampNonEmpty(booking.tripTimeString, MAX_TIME_STR, '08:00 AM'),
+    totalFare,
+    advancePaid,
+    dueFare: totalFare - advancePaid,
+    status: booking.status,
+    notes: clampStr(booking.notes, MAX_NOTES),
+    createdAtMillis: booking.createdAtMillis > 0 ? booking.createdAtMillis : Date.now(),
+  };
+}
+
+function buildDocsPayload(uid: string, docs: VehicleDocuments) {
+  return {
+    ownerId: uid,
+    taxTokenExpiryMillis: clampNonNeg(docs.taxTokenExpiryMillis),
+    taxTokenNumber: clampStr(docs.taxTokenNumber, MAX_DOC_NUM),
+    fitnessExpiryMillis: clampNonNeg(docs.fitnessExpiryMillis),
+    fitnessNumber: clampStr(docs.fitnessNumber, MAX_DOC_NUM),
+    routePermitExpiryMillis: clampNonNeg(docs.routePermitExpiryMillis),
+    routePermitNumber: clampStr(docs.routePermitNumber, MAX_DOC_NUM),
+    insuranceExpiryMillis: clampNonNeg(docs.insuranceExpiryMillis),
+    insuranceNumber: clampStr(docs.insuranceNumber, MAX_DOC_NUM),
+    drivingLicenseExpiryMillis: clampNonNeg(docs.drivingLicenseExpiryMillis),
+    drivingLicenseNumber: clampStr(docs.drivingLicenseNumber, MAX_DOC_NUM),
+  };
+}
+
+function buildMobilPayload(uid: string, service: MobilServiceInfo) {
+  return {
+    ownerId: uid,
+    currentOdometerKm: clampNonNeg(service.currentOdometerKm),
+    lastMobilChangeKm: clampNonNeg(service.lastMobilChangeKm),
+    mobilChangeIntervalKm: Math.max(100, clampNonNeg(service.mobilChangeIntervalKm || 2500)),
+    lastMobilChangeDateMillis: clampNonNeg(service.lastMobilChangeDateMillis),
+    mobilBrandGrade: clampStr(service.mobilBrandGrade, MAX_MOBIL_GRADE),
+    lastBrakeCheckKm: clampNonNeg(service.lastBrakeCheckKm),
+    lastAirFilterKm: clampNonNeg(service.lastAirFilterKm),
+    lastGearOilKm: clampNonNeg(service.lastGearOilKm),
+    generalNotes: clampStr(service.generalNotes, MAX_NOTES),
+  };
+}
+
+export interface CloudUserBundle {
+  existsInCloud: boolean;
+  profile: Partial<UserProfile> | null;
+  language?: AppLanguage;
+  themeMode?: AppThemeMode;
+  trips: TripEntity[];
+  bookings: BookingEntity[];
+  documents: VehicleDocuments | null;
+  mobilService: MobilServiceInfo | null;
+}
+
+export const firestoreSync = {
+  async ensureUserDocument(
+    uid: string,
+    profile: UserProfile,
+    language: AppLanguage,
+    themeMode: AppThemeMode,
+  ): Promise<boolean> {
+    const path = `users/${uid}`;
+    const ref = doc(db, 'users', uid);
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          ...buildUserDocPayload(uid, profile, language, themeMode),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return false;
+      }
+      return true;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+
+  async loadUserCloudBundle(uid: string): Promise<CloudUserBundle> {
+    const userPath = `users/${uid}`;
+    try {
+      const userSnap = await getDoc(doc(db, 'users', uid));
+      if (!userSnap.exists()) {
+        return {
+          existsInCloud: false,
+          profile: null,
+          trips: [],
+          bookings: [],
+          documents: null,
+          mobilService: null,
+        };
+      }
+
+      const uData = userSnap.data();
+      const tripsPath = `users/${uid}/trips`;
+      const bookingsPath = `users/${uid}/bookings`;
+      const docsPath = `users/${uid}/vehicleDocuments/current`;
+      const mobilPath = `users/${uid}/mobilServices/current`;
+
+      const [tripsSnap, bookingsSnap, docsSnap, mobilSnap] = await Promise.all([
+        getDocs(query(collection(db, tripsPath), orderBy('dateMillis', 'desc'), limit(200))).catch((err) =>
+          handleFirestoreError(err, OperationType.LIST, tripsPath),
+        ),
+        getDocs(query(collection(db, bookingsPath), orderBy('tripDateMillis', 'asc'), limit(100))).catch((err) =>
+          handleFirestoreError(err, OperationType.LIST, bookingsPath),
+        ),
+        getDoc(doc(db, docsPath)).catch((err) => handleFirestoreError(err, OperationType.GET, docsPath)),
+        getDoc(doc(db, mobilPath)).catch((err) => handleFirestoreError(err, OperationType.GET, mobilPath)),
+      ]);
+
+      const trips: TripEntity[] = tripsSnap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: Number(data.id) || Date.now(),
+          userId: String(data.userId || uid),
+          vehicleId: String(data.vehicleId || 'VH-DEFAULT'),
+          dateMillis: Number(data.dateMillis) || Date.now(),
+          dateString: String(data.dateString || ''),
+          place: String(data.place || ''),
+          rent: Number(data.rent) || 0,
+          gratuity: Number(data.gratuity) || 0,
+          maintenanceCost: Number(data.maintenanceCost) || 0,
+          kmDriven: Number(data.kmDriven) || 0,
+          description: String(data.description || ''),
+          passengerName: String(data.passengerName || ''),
+          passengerPhone: String(data.passengerPhone || ''),
+          income: Number(data.income) || 0,
+          profit: Number(data.profit) || 0,
+        };
+      });
+
+      const bookings: BookingEntity[] = bookingsSnap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: Number(data.id) || Date.now(),
+          passengerName: String(data.passengerName || ''),
+          passengerPhone: String(data.passengerPhone || ''),
+          pickupLocation: String(data.pickupLocation || ''),
+          dropLocation: String(data.dropLocation || ''),
+          tripDateMillis: Number(data.tripDateMillis) || Date.now(),
+          tripDateString: String(data.tripDateString || ''),
+          tripTimeString: String(data.tripTimeString || '08:00 AM'),
+          totalFare: Number(data.totalFare) || 0,
+          advancePaid: Number(data.advancePaid) || 0,
+          dueFare: Number(data.dueFare) || 0,
+          status: (data.status as BookingStatus) || 'CONFIRMED',
+          notes: String(data.notes || ''),
+          createdAtMillis: Number(data.createdAtMillis) || Date.now(),
+        };
+      });
+
+      const documents: VehicleDocuments | null = docsSnap.exists()
+        ? {
+            taxTokenExpiryMillis: Number(docsSnap.data().taxTokenExpiryMillis) || 0,
+            taxTokenNumber: String(docsSnap.data().taxTokenNumber || ''),
+            fitnessExpiryMillis: Number(docsSnap.data().fitnessExpiryMillis) || 0,
+            fitnessNumber: String(docsSnap.data().fitnessNumber || ''),
+            routePermitExpiryMillis: Number(docsSnap.data().routePermitExpiryMillis) || 0,
+            routePermitNumber: String(docsSnap.data().routePermitNumber || ''),
+            insuranceExpiryMillis: Number(docsSnap.data().insuranceExpiryMillis) || 0,
+            insuranceNumber: String(docsSnap.data().insuranceNumber || ''),
+            drivingLicenseExpiryMillis: Number(docsSnap.data().drivingLicenseExpiryMillis) || 0,
+            drivingLicenseNumber: String(docsSnap.data().drivingLicenseNumber || ''),
+          }
+        : null;
+
+      const mobilService: MobilServiceInfo | null = mobilSnap.exists()
+        ? {
+            currentOdometerKm: Number(mobilSnap.data().currentOdometerKm) || 0,
+            lastMobilChangeKm: Number(mobilSnap.data().lastMobilChangeKm) || 0,
+            mobilChangeIntervalKm: Number(mobilSnap.data().mobilChangeIntervalKm) || 2500,
+            lastMobilChangeDateMillis: Number(mobilSnap.data().lastMobilChangeDateMillis) || 0,
+            mobilBrandGrade: String(mobilSnap.data().mobilBrandGrade || ''),
+            lastBrakeCheckKm: Number(mobilSnap.data().lastBrakeCheckKm) || 0,
+            lastAirFilterKm: Number(mobilSnap.data().lastAirFilterKm) || 0,
+            lastGearOilKm: Number(mobilSnap.data().lastGearOilKm) || 0,
+            generalNotes: String(mobilSnap.data().generalNotes || ''),
+          }
+        : null;
+
+      return {
+        existsInCloud: true,
+        profile: {
+          carName: String(uData.carName || ''),
+          carModel: String(uData.carModel || ''),
+          carNumber: String(uData.carNumber || ''),
+          driverName: String(uData.driverName || ''),
+          driverNameBangla: String(uData.driverNameBangla || ''),
+          driverNameEnglish: String(uData.driverNameEnglish || ''),
+          birthDate: String(uData.birthDate || ''),
+          driverPhone: String(uData.driverPhone || ''),
+          driverEmail: String(uData.driverEmail || ''),
+          profileImageUri: uData.photoUrl ? String(uData.photoUrl) : null,
+          nidFrontAttached: Boolean(uData.nidFrontAttached),
+          nidBackAttached: Boolean(uData.nidBackAttached),
+          selfieAttached: Boolean(uData.selfieAttached),
+          isProfileCompleted: Boolean(uData.isProfileCompleted),
+          isFreeTrialActive: Boolean(uData.isFreeTrialActive),
+          trialMonthsRemaining: Number(uData.trialMonthsRemaining) || 0,
+          registrationDateMillis: Number(uData.registrationDateMillis) || Date.now(),
+          subscriptionExpiryMillis: Number(uData.subscriptionExpiryMillis) || 0,
+          userUniqueKey: String(uData.userUniqueKey || ''),
+          currentPlanName: String(uData.currentPlanName || ''),
+        },
+        language: uData.language as AppLanguage | undefined,
+        themeMode: uData.themeMode as AppThemeMode | undefined,
+        trips,
+        bookings,
+        documents,
+        mobilService,
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, userPath);
+    }
+  },
+
+  async syncProfileDetails(uid: string, profile: UserProfile): Promise<void> {
+    const path = `users/${uid}`;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        carName: clampStr(profile.carName, MAX_CAR_NAME),
+        carModel: clampStr(profile.carModel, MAX_CAR_MODEL),
+        carNumber: clampStr(profile.carNumber, MAX_CAR_NUMBER),
+        driverName: clampStr(profile.driverName, MAX_DRIVER_NAME),
+        driverNameBangla: clampStr(profile.driverNameBangla, MAX_DRIVER_NAME),
+        driverNameEnglish: clampStr(profile.driverNameEnglish, MAX_DRIVER_NAME),
+        birthDate: clampStr(profile.birthDate, MAX_BIRTH_DATE),
+        driverPhone: clampStr(profile.driverPhone, MAX_PHONE),
+        driverEmail: clampStr(profile.driverEmail, MAX_EMAIL),
+        photoUrl: sanitizeRemotePhotoUrl(profile.profileImageUri),
+        nidFrontAttached: Boolean(profile.nidFrontAttached),
+        nidBackAttached: Boolean(profile.nidBackAttached),
+        selfieAttached: Boolean(profile.selfieAttached),
+        isProfileCompleted: Boolean(profile.isProfileCompleted),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async syncPreferences(uid: string, language: AppLanguage, themeMode: AppThemeMode): Promise<void> {
+    const path = `users/${uid}`;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        language,
+        themeMode,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async syncSubscription(uid: string, profile: UserProfile): Promise<void> {
+    const path = `users/${uid}`;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        isFreeTrialActive: Boolean(profile.isFreeTrialActive),
+        trialMonthsRemaining: Math.max(0, Math.min(120, Math.floor(profile.trialMonthsRemaining || 0))),
+        subscriptionExpiryMillis: clampNonNeg(profile.subscriptionExpiryMillis),
+        currentPlanName: clampStr(profile.currentPlanName, MAX_PLAN_NAME),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async createTrip(uid: string, trip: TripEntity): Promise<void> {
+    const docId = `trip_${trip.id}`;
+    const path = `users/${uid}/trips/${docId}`;
+    try {
+      await setDoc(doc(db, 'users', uid, 'trips', docId), {
+        ...buildTripDocPayload(uid, trip),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  },
+
+  async updateTrip(uid: string, trip: TripEntity): Promise<void> {
+    const docId = `trip_${trip.id}`;
+    const path = `users/${uid}/trips/${docId}`;
+    const payload = buildTripDocPayload(uid, trip);
+    try {
+      const ref = doc(db, 'users', uid, 'trips', docId);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          ...payload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(ref, {
+          userId: payload.userId,
+          vehicleId: payload.vehicleId,
+          dateMillis: payload.dateMillis,
+          dateString: payload.dateString,
+          place: payload.place,
+          rent: payload.rent,
+          gratuity: payload.gratuity,
+          maintenanceCost: payload.maintenanceCost,
+          kmDriven: payload.kmDriven,
+          description: payload.description,
+          passengerName: payload.passengerName,
+          passengerPhone: payload.passengerPhone,
+          income: payload.income,
+          profit: payload.profit,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async deleteTrip(uid: string, tripId: number): Promise<void> {
+    const docId = `trip_${tripId}`;
+    const path = `users/${uid}/trips/${docId}`;
+    try {
+      await deleteDoc(doc(db, 'users', uid, 'trips', docId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  async createBooking(uid: string, booking: BookingEntity): Promise<void> {
+    const docId = `booking_${booking.id}`;
+    const path = `users/${uid}/bookings/${docId}`;
+    try {
+      await setDoc(doc(db, 'users', uid, 'bookings', docId), {
+        ...buildBookingDocPayload(uid, booking),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  },
+
+  async updateBookingStatus(uid: string, bookingId: number, status: BookingStatus): Promise<void> {
+    const docId = `booking_${bookingId}`;
+    const path = `users/${uid}/bookings/${docId}`;
+    try {
+      await updateDoc(doc(db, 'users', uid, 'bookings', docId), {
+        status,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async deleteBooking(uid: string, bookingId: number): Promise<void> {
+    const docId = `booking_${bookingId}`;
+    const path = `users/${uid}/bookings/${docId}`;
+    try {
+      await deleteDoc(doc(db, 'users', uid, 'bookings', docId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  async saveVehicleDocuments(uid: string, docs: VehicleDocuments): Promise<void> {
+    const path = `users/${uid}/vehicleDocuments/current`;
+    const ref = doc(db, 'users', uid, 'vehicleDocuments', 'current');
+    const payload = buildDocsPayload(uid, docs);
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          ...payload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(ref, {
+          taxTokenExpiryMillis: payload.taxTokenExpiryMillis,
+          taxTokenNumber: payload.taxTokenNumber,
+          fitnessExpiryMillis: payload.fitnessExpiryMillis,
+          fitnessNumber: payload.fitnessNumber,
+          routePermitExpiryMillis: payload.routePermitExpiryMillis,
+          routePermitNumber: payload.routePermitNumber,
+          insuranceExpiryMillis: payload.insuranceExpiryMillis,
+          insuranceNumber: payload.insuranceNumber,
+          drivingLicenseExpiryMillis: payload.drivingLicenseExpiryMillis,
+          drivingLicenseNumber: payload.drivingLicenseNumber,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+
+  async saveMobilService(uid: string, service: MobilServiceInfo): Promise<void> {
+    const path = `users/${uid}/mobilServices/current`;
+    const ref = doc(db, 'users', uid, 'mobilServices', 'current');
+    const payload = buildMobilPayload(uid, service);
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          ...payload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(ref, {
+          currentOdometerKm: payload.currentOdometerKm,
+          lastMobilChangeKm: payload.lastMobilChangeKm,
+          mobilChangeIntervalKm: payload.mobilChangeIntervalKm,
+          lastMobilChangeDateMillis: payload.lastMobilChangeDateMillis,
+          mobilBrandGrade: payload.mobilBrandGrade,
+          lastBrakeCheckKm: payload.lastBrakeCheckKm,
+          lastAirFilterKm: payload.lastAirFilterKm,
+          lastGearOilKm: payload.lastGearOilKm,
+          generalNotes: payload.generalNotes,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+
+  async submitPaymentRequest(
+    uid: string,
+    input: { userUniqueKey: string; trxId: string; screenshotAttached: boolean; planName: string },
+  ): Promise<void> {
+    const reqId = `pay_${Date.now()}`;
+    const path = `users/${uid}/paymentRequests/${reqId}`;
+    try {
+      await setDoc(doc(db, 'users', uid, 'paymentRequests', reqId), {
+        ownerId: uid,
+        userUniqueKey: clampId(input.userUniqueKey, 'USR-CARHISAB'),
+        trxId: clampNonEmpty(input.trxId, MAX_TRX_ID, 'TRX-DEMO'),
+        screenshotAttached: Boolean(input.screenshotAttached),
+        planName: clampStr(input.planName, MAX_PLAN_NAME),
+        status: 'PENDING',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  },
+
+  async pushAllLocalToCloud(
+    uid: string,
+    state: {
+      profile: UserProfile;
+      language: AppLanguage;
+      themeMode: AppThemeMode;
+      documents: VehicleDocuments;
+      mobilService: MobilServiceInfo;
+      trips: TripEntity[];
+      bookings: BookingEntity[];
+    },
+  ): Promise<void> {
+    const existed = await firestoreSync.ensureUserDocument(
+      uid,
+      state.profile,
+      state.language,
+      state.themeMode,
+    );
+    if (existed) {
+      await firestoreSync.syncProfileDetails(uid, state.profile);
+      await firestoreSync.syncPreferences(uid, state.language, state.themeMode);
+      await firestoreSync.syncSubscription(uid, state.profile);
+    }
+    await firestoreSync.saveVehicleDocuments(uid, state.documents);
+    await firestoreSync.saveMobilService(uid, state.mobilService);
+
+    // Bounded batches (<= 200 trips & <= 100 bookings to respect Spark free-tier quotas)
+    const tripsSubset = state.trips.slice(0, 200);
+    const bookingsSubset = state.bookings.slice(0, 100);
+    const path = `users/${uid}/trips`;
+    try {
+      const batch = writeBatch(db);
+      for (const trip of tripsSubset) {
+        const ref = doc(db, 'users', uid, 'trips', `trip_${trip.id}`);
+        batch.set(ref, {
+          ...buildTripDocPayload(uid, trip),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const booking of bookingsSubset) {
+        const ref = doc(db, 'users', uid, 'bookings', `booking_${booking.id}`);
+        batch.set(ref, {
+          ...buildBookingDocPayload(uid, booking),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+};

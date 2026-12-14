@@ -1,0 +1,417 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedSignedIn() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprints (No existing() or diff() inside validators)
+    function isValidLanguage(lang) {
+      return lang in ['BANGLA', 'ENGLISH', 'HINDI', 'TAMIL', 'URDU'];
+    }
+
+    function isValidThemeMode(mode) {
+      return mode in ['DARK', 'LIGHT', 'SYSTEM'];
+    }
+
+    function isValidBookingStatus(status) {
+      return status in ['CONFIRMED', 'PENDING', 'COMPLETED', 'CANCELLED'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'carName', 'carModel', 'carNumber', 'driverName',
+          'driverNameBangla', 'driverNameEnglish', 'birthDate', 'driverPhone',
+          'driverEmail', 'photoUrl', 'nidFrontAttached', 'nidBackAttached',
+          'selfieAttached', 'isProfileCompleted', 'isFreeTrialActive',
+          'trialMonthsRemaining', 'registrationDateMillis', 'subscriptionExpiryMillis',
+          'userUniqueKey', 'currentPlanName', 'language', 'themeMode',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'carName', 'carModel', 'carNumber', 'driverName',
+          'driverNameBangla', 'driverNameEnglish', 'birthDate', 'driverPhone',
+          'driverEmail', 'photoUrl', 'nidFrontAttached', 'nidBackAttached',
+          'selfieAttached', 'isProfileCompleted', 'isFreeTrialActive',
+          'trialMonthsRemaining', 'registrationDateMillis', 'subscriptionExpiryMillis',
+          'userUniqueKey', 'currentPlanName', 'language', 'themeMode',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.carName is string && data.carName.size() <= 100
+        && data.carModel is string && data.carModel.size() <= 100
+        && data.carNumber is string && data.carNumber.size() <= 60
+        && data.driverName is string && data.driverName.size() <= 120
+        && data.driverNameBangla is string && data.driverNameBangla.size() <= 120
+        && data.driverNameEnglish is string && data.driverNameEnglish.size() <= 120
+        && data.birthDate is string && data.birthDate.size() <= 30
+        && data.driverPhone is string && data.driverPhone.size() <= 30
+        && data.driverEmail is string && data.driverEmail.size() <= 160
+        && data.photoUrl is string && data.photoUrl.size() <= 500
+        && data.nidFrontAttached is bool
+        && data.nidBackAttached is bool
+        && data.selfieAttached is bool
+        && data.isProfileCompleted is bool
+        && data.isFreeTrialActive is bool
+        && data.trialMonthsRemaining is int && data.trialMonthsRemaining >= 0 && data.trialMonthsRemaining <= 120
+        && data.registrationDateMillis is number && data.registrationDateMillis >= 0
+        && data.subscriptionExpiryMillis is number && data.subscriptionExpiryMillis >= 0
+        && data.userUniqueKey is string && data.userUniqueKey.size() >= 1 && data.userUniqueKey.size() <= 64
+        && data.userUniqueKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.currentPlanName is string && data.currentPlanName.size() <= 120
+        && data.language is string && isValidLanguage(data.language)
+        && data.themeMode is string && isValidThemeMode(data.themeMode)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrip(data, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'userId', 'vehicleId', 'dateMillis', 'dateString',
+          'place', 'rent', 'gratuity', 'maintenanceCost', 'kmDriven',
+          'description', 'passengerName', 'passengerPhone', 'income', 'profit',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'userId', 'vehicleId', 'dateMillis', 'dateString',
+          'place', 'rent', 'gratuity', 'maintenanceCost', 'kmDriven',
+          'description', 'passengerName', 'passengerPhone', 'income', 'profit',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is number && data.id > 0
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 160
+        && data.vehicleId is string && data.vehicleId.size() >= 1 && data.vehicleId.size() <= 100
+        && data.dateMillis is number && data.dateMillis > 0
+        && data.dateString is string && data.dateString.size() >= 1 && data.dateString.size() <= 40
+        && data.place is string && data.place.size() >= 1 && data.place.size() <= 200
+        && data.rent is number && data.rent >= 0
+        && data.gratuity is number && data.gratuity >= 0
+        && data.maintenanceCost is number && data.maintenanceCost >= 0
+        && data.kmDriven is number && data.kmDriven >= 0
+        && data.description is string && data.description.size() <= 500
+        && data.passengerName is string && data.passengerName.size() <= 120
+        && data.passengerPhone is string && data.passengerPhone.size() <= 30
+        && data.income is number
+        && data.profit is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'passengerName', 'passengerPhone', 'pickupLocation',
+          'dropLocation', 'tripDateMillis', 'tripDateString', 'tripTimeString',
+          'totalFare', 'advancePaid', 'dueFare', 'status', 'notes',
+          'createdAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'passengerName', 'passengerPhone', 'pickupLocation',
+          'dropLocation', 'tripDateMillis', 'tripDateString', 'tripTimeString',
+          'totalFare', 'advancePaid', 'dueFare', 'status', 'notes',
+          'createdAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.id is number && data.id > 0
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.passengerName is string && data.passengerName.size() >= 1 && data.passengerName.size() <= 120
+        && data.passengerPhone is string && data.passengerPhone.size() <= 30
+        && data.pickupLocation is string && data.pickupLocation.size() >= 1 && data.pickupLocation.size() <= 160
+        && data.dropLocation is string && data.dropLocation.size() >= 1 && data.dropLocation.size() <= 160
+        && data.tripDateMillis is number && data.tripDateMillis > 0
+        && data.tripDateString is string && data.tripDateString.size() >= 1 && data.tripDateString.size() <= 40
+        && data.tripTimeString is string && data.tripTimeString.size() >= 1 && data.tripTimeString.size() <= 30
+        && data.totalFare is number && data.totalFare >= 0
+        && data.advancePaid is number && data.advancePaid >= 0
+        && data.dueFare is number
+        && data.status is string && isValidBookingStatus(data.status)
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAtMillis is number && data.createdAtMillis > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVehicleDocuments(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'taxTokenExpiryMillis', 'taxTokenNumber',
+          'fitnessExpiryMillis', 'fitnessNumber', 'routePermitExpiryMillis',
+          'routePermitNumber', 'insuranceExpiryMillis', 'insuranceNumber',
+          'drivingLicenseExpiryMillis', 'drivingLicenseNumber',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'taxTokenExpiryMillis', 'taxTokenNumber',
+          'fitnessExpiryMillis', 'fitnessNumber', 'routePermitExpiryMillis',
+          'routePermitNumber', 'insuranceExpiryMillis', 'insuranceNumber',
+          'drivingLicenseExpiryMillis', 'drivingLicenseNumber',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.taxTokenExpiryMillis is number && data.taxTokenExpiryMillis >= 0
+        && data.taxTokenNumber is string && data.taxTokenNumber.size() <= 80
+        && data.fitnessExpiryMillis is number && data.fitnessExpiryMillis >= 0
+        && data.fitnessNumber is string && data.fitnessNumber.size() <= 80
+        && data.routePermitExpiryMillis is number && data.routePermitExpiryMillis >= 0
+        && data.routePermitNumber is string && data.routePermitNumber.size() <= 80
+        && data.insuranceExpiryMillis is number && data.insuranceExpiryMillis >= 0
+        && data.insuranceNumber is string && data.insuranceNumber.size() <= 80
+        && data.drivingLicenseExpiryMillis is number && data.drivingLicenseExpiryMillis >= 0
+        && data.drivingLicenseNumber is string && data.drivingLicenseNumber.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMobilService(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'currentOdometerKm', 'lastMobilChangeKm',
+          'mobilChangeIntervalKm', 'lastMobilChangeDateMillis', 'mobilBrandGrade',
+          'lastBrakeCheckKm', 'lastAirFilterKm', 'lastGearOilKm', 'generalNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'currentOdometerKm', 'lastMobilChangeKm',
+          'mobilChangeIntervalKm', 'lastMobilChangeDateMillis', 'mobilBrandGrade',
+          'lastBrakeCheckKm', 'lastAirFilterKm', 'lastGearOilKm', 'generalNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.currentOdometerKm is number && data.currentOdometerKm >= 0
+        && data.lastMobilChangeKm is number && data.lastMobilChangeKm >= 0
+        && data.mobilChangeIntervalKm is number && data.mobilChangeIntervalKm >= 100
+        && data.lastMobilChangeDateMillis is number && data.lastMobilChangeDateMillis >= 0
+        && data.mobilBrandGrade is string && data.mobilBrandGrade.size() <= 100
+        && data.lastBrakeCheckKm is number && data.lastBrakeCheckKm >= 0
+        && data.lastAirFilterKm is number && data.lastAirFilterKm >= 0
+        && data.lastGearOilKm is number && data.lastGearOilKm >= 0
+        && data.generalNotes is string && data.generalNotes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRequest(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'userUniqueKey', 'trxId', 'screenshotAttached',
+          'planName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'userUniqueKey', 'trxId', 'screenshotAttached',
+          'planName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.userUniqueKey is string && data.userUniqueKey.size() >= 1 && data.userUniqueKey.size() <= 64
+        && data.userUniqueKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.trxId is string && data.trxId.size() >= 1 && data.trxId.size() <= 80
+        && data.screenshotAttached is bool
+        && data.planName is string && data.planName.size() <= 120
+        && data.status is string && data.status == 'PENDING'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().registrationDateMillis == existing().registrationDateMillis
+        && incoming().userUniqueKey == existing().userUniqueKey
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update driver/car/NID/avatar profile details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'carName', 'carModel', 'carNumber', 'driverName', 'driverNameBangla',
+            'driverNameEnglish', 'birthDate', 'driverPhone', 'driverEmail',
+            'photoUrl', 'nidFrontAttached', 'nidBackAttached', 'selfieAttached',
+            'isProfileCompleted', 'updatedAt'
+          ]) ||
+          // Action 2: Update language or theme preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'language', 'themeMode', 'updatedAt'
+          ]) ||
+          // Action 3: Activate subscription / trial state
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'isFreeTrialActive', 'trialMonthsRemaining', 'subscriptionExpiryMillis',
+            'currentPlanName', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      // Subcollection: /users/{userId}/trips/{tripId}
+      match /trips/{tripId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(tripId) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(tripId)
+          && isValidTrip(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(tripId)
+          && isValidTrip(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'userId', 'vehicleId', 'dateMillis', 'dateString', 'place',
+            'rent', 'gratuity', 'maintenanceCost', 'kmDriven', 'description',
+            'passengerName', 'passengerPhone', 'income', 'profit', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(tripId) && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/bookings/{bookingId}
+      match /bookings/{bookingId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(bookingId) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(bookingId)
+          && isValidBooking(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(bookingId)
+          && isValidBooking(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().createdAtMillis == existing().createdAtMillis
+          && incoming().updatedAt == request.time
+          && existing().status != 'COMPLETED'
+          && existing().status != 'CANCELLED'
+          && parentUserExists(userId)
+          && (
+            // Action 1: Update booking status
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            // Action 2: Edit booking details before terminal completion
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'passengerName', 'passengerPhone', 'pickupLocation', 'dropLocation',
+              'tripDateMillis', 'tripDateString', 'tripTimeString', 'totalFare',
+              'advancePaid', 'dueFare', 'notes', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(bookingId) && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/vehicleDocuments/{docId}
+      match /vehicleDocuments/{docId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && docId == 'current' && parentUserExists(userId);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && docId == 'current'
+          && isValidVehicleDocuments(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && docId == 'current'
+          && isValidVehicleDocuments(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'taxTokenExpiryMillis', 'taxTokenNumber',
+            'fitnessExpiryMillis', 'fitnessNumber',
+            'routePermitExpiryMillis', 'routePermitNumber',
+            'insuranceExpiryMillis', 'insuranceNumber',
+            'drivingLicenseExpiryMillis', 'drivingLicenseNumber',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // Subcollection: /users/{userId}/mobilServices/{serviceId}
+      match /mobilServices/{serviceId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && serviceId == 'current' && parentUserExists(userId);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && serviceId == 'current'
+          && isValidMobilService(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId) && serviceId == 'current'
+          && isValidMobilService(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action 1: Increment or update odometer reading
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentOdometerKm', 'updatedAt']) ||
+            // Action 2: Log full Mobil change or parts service inspection
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentOdometerKm', 'lastMobilChangeKm', 'mobilChangeIntervalKm',
+              'lastMobilChangeDateMillis', 'mobilBrandGrade', 'lastBrakeCheckKm',
+              'lastAirFilterKm', 'lastGearOilKm', 'generalNotes', 'updatedAt'
+            ])
+          );
+        allow delete: if false;
+      }
+
+      // Subcollection: /users/{userId}/paymentRequests/{requestId}
+      match /paymentRequests/{requestId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(requestId) && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId) && isValidId(requestId)
+          && isValidPaymentRequest(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

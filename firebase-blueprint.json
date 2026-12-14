@@ -1,0 +1,550 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Driver profile, vehicle info, subscription state, and app preferences scoped to a verified Firebase Auth user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "carName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Vehicle name."
+        },
+        "carModel": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Vehicle model."
+        },
+        "carNumber": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Vehicle license plate number."
+        },
+        "driverName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Primary driver display name."
+        },
+        "driverNameBangla": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Driver name in Bangla."
+        },
+        "driverNameEnglish": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Driver name in English."
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Driver date of birth."
+        },
+        "driverPhone": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Driver mobile number."
+        },
+        "driverEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Driver email address."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional remote HTTPS profile avatar URL (no base64 blobs)."
+        },
+        "nidFrontAttached": {
+          "type": "boolean"
+        },
+        "nidBackAttached": {
+          "type": "boolean"
+        },
+        "selfieAttached": {
+          "type": "boolean"
+        },
+        "isProfileCompleted": {
+          "type": "boolean"
+        },
+        "isFreeTrialActive": {
+          "type": "boolean"
+        },
+        "trialMonthsRemaining": {
+          "type": "integer"
+        },
+        "registrationDateMillis": {
+          "type": "number"
+        },
+        "subscriptionExpiryMillis": {
+          "type": "number"
+        },
+        "userUniqueKey": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "currentPlanName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "language": {
+          "type": "string",
+          "enum": ["BANGLA", "ENGLISH", "HINDI", "TAMIL", "URDU"]
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["DARK", "LIGHT", "SYSTEM"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "carName",
+        "carModel",
+        "carNumber",
+        "driverName",
+        "driverNameBangla",
+        "driverNameEnglish",
+        "birthDate",
+        "driverPhone",
+        "driverEmail",
+        "photoUrl",
+        "nidFrontAttached",
+        "nidBackAttached",
+        "selfieAttached",
+        "isProfileCompleted",
+        "isFreeTrialActive",
+        "trialMonthsRemaining",
+        "registrationDateMillis",
+        "subscriptionExpiryMillis",
+        "userUniqueKey",
+        "currentPlanName",
+        "language",
+        "themeMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "Single recorded vehicle trip with income, expenses, mileage, and optional passenger details.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "dateMillis": {
+          "type": "number"
+        },
+        "dateString": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "place": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "rent": {
+          "type": "number"
+        },
+        "gratuity": {
+          "type": "number"
+        },
+        "maintenanceCost": {
+          "type": "number"
+        },
+        "kmDriven": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "passengerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "passengerPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "income": {
+          "type": "number"
+        },
+        "profit": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "userId",
+        "vehicleId",
+        "dateMillis",
+        "dateString",
+        "place",
+        "rent",
+        "gratuity",
+        "maintenanceCost",
+        "kmDriven",
+        "description",
+        "passengerName",
+        "passengerPhone",
+        "income",
+        "profit",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Advance vehicle trip booking entry with fare, advance deposit, and status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "passengerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "passengerPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "pickupLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "dropLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "tripDateMillis": {
+          "type": "number"
+        },
+        "tripDateString": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "tripTimeString": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "totalFare": {
+          "type": "number"
+        },
+        "advancePaid": {
+          "type": "number"
+        },
+        "dueFare": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["CONFIRMED", "PENDING", "COMPLETED", "CANCELLED"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAtMillis": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "passengerName",
+        "passengerPhone",
+        "pickupLocation",
+        "dropLocation",
+        "tripDateMillis",
+        "tripDateString",
+        "tripTimeString",
+        "totalFare",
+        "advancePaid",
+        "dueFare",
+        "status",
+        "notes",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VehicleDocuments": {
+      "title": "VehicleDocuments",
+      "description": "Vehicle legal document numbers and expiration timestamps.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "taxTokenExpiryMillis": {
+          "type": "number"
+        },
+        "taxTokenNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "fitnessExpiryMillis": {
+          "type": "number"
+        },
+        "fitnessNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "routePermitExpiryMillis": {
+          "type": "number"
+        },
+        "routePermitNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "insuranceExpiryMillis": {
+          "type": "number"
+        },
+        "insuranceNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "drivingLicenseExpiryMillis": {
+          "type": "number"
+        },
+        "drivingLicenseNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "taxTokenExpiryMillis",
+        "taxTokenNumber",
+        "fitnessExpiryMillis",
+        "fitnessNumber",
+        "routePermitExpiryMillis",
+        "routePermitNumber",
+        "insuranceExpiryMillis",
+        "insuranceNumber",
+        "drivingLicenseExpiryMillis",
+        "drivingLicenseNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MobilServiceInfo": {
+      "title": "MobilServiceInfo",
+      "description": "Engine oil (Mobil), odometer, and routine parts service tracker.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "currentOdometerKm": {
+          "type": "number"
+        },
+        "lastMobilChangeKm": {
+          "type": "number"
+        },
+        "mobilChangeIntervalKm": {
+          "type": "number"
+        },
+        "lastMobilChangeDateMillis": {
+          "type": "number"
+        },
+        "mobilBrandGrade": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "lastBrakeCheckKm": {
+          "type": "number"
+        },
+        "lastAirFilterKm": {
+          "type": "number"
+        },
+        "lastGearOilKm": {
+          "type": "number"
+        },
+        "generalNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "currentOdometerKm",
+        "lastMobilChangeKm",
+        "mobilChangeIntervalKm",
+        "lastMobilChangeDateMillis",
+        "mobilBrandGrade",
+        "lastBrakeCheckKm",
+        "lastAirFilterKm",
+        "lastGearOilKm",
+        "generalNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "Manual payment TrxID verification request submitted by the driver.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userUniqueKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trxId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "screenshotAttached": {
+          "type": "boolean"
+        },
+        "planName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "userUniqueKey",
+        "trxId",
+        "screenshotAttached",
+        "planName",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated driver profile, car details, and preferences."
+    },
+    "/users/{userId}/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Trips recorded by the driver."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Advance bookings recorded by the driver."
+    },
+    "/users/{userId}/vehicleDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/VehicleDocuments" },
+      "description": "Vehicle document expiry records (docId = 'current')."
+    },
+    "/users/{userId}/mobilServices/{serviceId}": {
+      "schema": { "$ref": "#/entities/MobilServiceInfo" },
+      "description": "Odometer and engine oil service state (serviceId = 'current')."
+    },
+    "/users/{userId}/paymentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "Immutable TrxID verification submissions from the driver."
+    }
+  }
+}
