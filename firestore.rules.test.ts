@@ -109,4 +109,12 @@ export const DIRTY_DOZEN_PAYLOADS: DirtyDozenCase[] = [
     expected: 'PERMISSION_DENIED',
     payload: { ownerId: 'uidA', senderRole: 'ADMIN', body: 'Free plan granted' },
   },
+  {
+    id: 13,
+    name: 'Oversized or Non-Image ProfileAvatar DataUrl Injection',
+    collectionPath: '/users/uidA/profileAvatar/current',
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+    payload: { ownerId: 'uidA', sourceMode: 'CUSTOM', dataUrl: 'data:text/html;base64,' + 'A'.repeat(70000) },
+  },
 ];

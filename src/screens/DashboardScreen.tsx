@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Calendar,
@@ -145,6 +145,11 @@ export function DashboardScreen({
   const [showCalculatorModal, setShowCalculatorModal] = useState(false);
   const [showQuickEditProfile, setShowQuickEditProfile] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [userProfile.profileImageUri]);
 
   const [editDriver, setEditDriver] = useState(userProfile.driverName);
   const [editCarNum, setEditCarNum] = useState(userProfile.carNumber);
@@ -245,10 +250,12 @@ export function DashboardScreen({
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-black bg-neutral-100 dark:border-white dark:bg-neutral-900">
-              {userProfile.profileImageUri ? (
+              {userProfile.profileImageUri && !avatarLoadFailed ? (
                 <img
                   src={userProfile.profileImageUri}
                   alt={userProfile.driverName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarLoadFailed(true)}
                   className="h-full w-full object-cover"
                 />
               ) : (

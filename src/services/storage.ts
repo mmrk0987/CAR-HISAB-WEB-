@@ -44,6 +44,7 @@ export function createDefaultProfile(): UserProfile {
     driverPhone: '',
     driverEmail: '',
     profileImageUri: null,
+    avatarSourceMode: 'GOOGLE',
     rememberEmail: true,
     savedEmail: '',
     nidFrontAttached: false,

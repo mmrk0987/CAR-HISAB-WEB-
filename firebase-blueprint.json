@@ -595,6 +595,43 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ProfileAvatar": {
+      "title": "ProfileAvatar",
+      "description": "Compressed driver avatar image data URL and active photo source mode stored separately from the root user document.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 65000,
+          "description": "Compressed JPEG/PNG/WebP base64 Data URL or empty string when using Google/removed."
+        },
+        "sourceMode": {
+          "type": "string",
+          "enum": ["GOOGLE", "CUSTOM", "REMOVED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dataUrl",
+        "sourceMode",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -625,6 +662,10 @@
     "/users/{userId}/adminMessages/{messageId}": {
       "schema": { "$ref": "#/entities/AdminMessage" },
       "description": "Bidirectional Admin Authority messages and driver replies."
+    },
+    "/users/{userId}/profileAvatar/{avatarId}": {
+      "schema": { "$ref": "#/entities/ProfileAvatar" },
+      "description": "Compressed custom avatar Data URL and source mode (avatarId = 'current')."
     }
   }
 }

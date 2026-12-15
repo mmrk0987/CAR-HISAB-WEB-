@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
   Camera,
@@ -14,6 +14,7 @@ import {
   LogOut,
   Monitor,
   Moon,
+  RotateCcw,
   ShieldCheck,
   Star,
   Sun,
@@ -24,6 +25,7 @@ import {
 import type {
   AppLanguage,
   AppThemeMode,
+  AvatarSourceMode,
   ExportFormat,
   TripEntity,
   UserProfile,
@@ -31,6 +33,7 @@ import type {
 import { AppStrings, formatDateTimeReadable } from '../i18n/appStrings';
 import { ExportDialog } from '../components/ExportDialog';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import { compressAvatarFile } from '../utils/avatarImage';
 
 interface SettingsScreenProps {
   language: AppLanguage;
@@ -48,7 +51,7 @@ interface SettingsScreenProps {
     phone: string,
     email: string,
   ) => void;
-  onUpdateProfilePhoto: (uri: string | null) => void;
+  onUpdateProfilePhoto: (uri: string | null, mode?: AvatarSourceMode) => Promise<boolean> | void;
   onExportTrips: (format: ExportFormat, trips: TripEntity[]) => void;
   onExportBackupJson: () => void;
   onRestoreBackupJson: (rawJson: string) => void;
@@ -57,6 +60,7 @@ interface SettingsScreenProps {
   onOpenSubscription: () => void;
   onOpenLanguageSettings: () => void;
   cloudUserEmail?: string | null;
+  googlePhotoUrl?: string | null;
   isCloudSyncing?: boolean;
   isAdminUser?: boolean;
   onOpenAdminPanel?: () => void;
@@ -83,6 +87,7 @@ export function SettingsScreen({
   onOpenSubscription,
   onOpenLanguageSettings,
   cloudUserEmail = null,
+  googlePhotoUrl = null,
   isCloudSyncing = false,
   isAdminUser = false,
   onOpenAdminPanel,
@@ -109,20 +114,65 @@ export function SettingsScreen({
   const [isAdminUnlocked, setIsAdminUnlocked] = useState(false);
   const [generatedKey, setGeneratedKey] = useState<string | null>(null);
 
+  const [isSavingPhoto, setIsSavingPhoto] = useState(false);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
+
   const photoInputRef = useRef<HTMLInputElement>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
 
-  const handlePhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [userProfile.profileImageUri]);
+
+  const handlePhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUpdateProfilePhoto(reader.result);
-        onToast(isBn ? 'প্রোফাইল ছবি আপডেট হয়েছে!' : 'Profile photo updated!');
+    setIsSavingPhoto(true);
+    try {
+      const compressedDataUrl = await compressAvatarFile(file);
+      const saved = await onUpdateProfilePhoto(compressedDataUrl, 'CUSTOM');
+      if (saved === false) {
+        onToast(
+          isBn
+            ? 'ছবি লোকালি সেভ হয়েছে, তবে ক্লাউড সিঙ্ক ব্যর্থ হয়েছে'
+            : 'Photo saved locally, but cloud sync failed',
+        );
+      } else {
+        onToast(isBn ? 'প্রোফাইল ছবি সংরক্ষিত হয়েছে!' : 'Profile photo saved!');
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      onToast(
+        err instanceof Error
+          ? err.message
+          : isBn
+            ? 'ছবি প্রসেস করা যায়নি। অন্য ছবি দিন।'
+            : 'Could not process image file.',
+      );
+    } finally {
+      setIsSavingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setIsSavingPhoto(true);
+    try {
+      await onUpdateProfilePhoto(null, 'REMOVED');
+      onToast(isBn ? 'প্রোফাইল ছবি সরানো হয়েছে' : 'Profile photo removed');
+    } finally {
+      setIsSavingPhoto(false);
+    }
+  };
+
+  const handleRestoreGooglePhoto = async () => {
+    if (!googlePhotoUrl) return;
+    setIsSavingPhoto(true);
+    try {
+      await onUpdateProfilePhoto(googlePhotoUrl, 'GOOGLE');
+      onToast(isBn ? 'Google প্রোফাইল ছবি চালু হয়েছে' : 'Google profile photo restored');
+    } finally {
+      setIsSavingPhoto(false);
+    }
   };
 
   const handleBackupFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -146,10 +196,12 @@ export function SettingsScreen({
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-black bg-neutral-100 dark:border-white dark:bg-neutral-900">
-            {userProfile.profileImageUri ? (
+            {userProfile.profileImageUri && !avatarLoadFailed ? (
               <img
                 src={userProfile.profileImageUri}
                 alt={userProfile.driverName}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarLoadFailed(true)}
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -470,33 +522,60 @@ export function SettingsScreen({
 
             <div className="mt-4 flex flex-col items-center gap-2">
               <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-black bg-neutral-100 dark:border-white dark:bg-neutral-900">
-                {userProfile.profileImageUri ? (
+                {userProfile.profileImageUri && !avatarLoadFailed ? (
                   <img
                     src={userProfile.profileImageUri}
                     alt="Avatar"
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarLoadFailed(true)}
                     className="h-full w-full object-cover"
                   />
                 ) : (
                   <User className="h-8 w-8" />
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
+                  disabled={isSavingPhoto}
                   onClick={() => photoInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 px-2.5 py-1 text-xs font-bold dark:border-neutral-700"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-900"
                 >
                   <Camera className="h-3.5 w-3.5" />
-                  <span>{isBn ? 'ছবি বদলান' : 'Change Photo'}</span>
+                  <span>
+                    {isSavingPhoto
+                      ? isBn
+                        ? 'সেভ হচ্ছে...'
+                        : 'Saving...'
+                      : isBn
+                        ? 'ছবি বদলান'
+                        : 'Change Photo'}
+                  </span>
                 </button>
                 {userProfile.profileImageUri && (
                   <button
                     type="button"
-                    onClick={() => onUpdateProfilePhoto(null)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 px-2.5 py-1 text-xs font-bold dark:border-neutral-700"
+                    disabled={isSavingPhoto}
+                    onClick={() => {
+                      void handleRemovePhoto();
+                    }}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-900"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>{isBn ? 'মুছুন' : 'Remove'}</span>
+                  </button>
+                )}
+                {googlePhotoUrl && userProfile.avatarSourceMode !== 'GOOGLE' && (
+                  <button
+                    type="button"
+                    disabled={isSavingPhoto}
+                    onClick={() => {
+                      void handleRestoreGooglePhoto();
+                    }}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>{isBn ? 'Google ছবি' : 'Use Google Photo'}</span>
                   </button>
                 )}
               </div>
@@ -504,7 +583,9 @@ export function SettingsScreen({
                 ref={photoInputRef}
                 type="file"
                 accept="image/*"
-                onChange={handlePhotoFile}
+                onChange={(e) => {
+                  void handlePhotoFile(e);
+                }}
                 className="hidden"
               />
             </div>

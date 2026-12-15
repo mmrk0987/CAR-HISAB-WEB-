@@ -66,6 +66,10 @@ service cloud.firestore {
       return role in ['ADMIN', 'USER'];
     }
 
+    function isValidAvatarSourceMode(mode) {
+      return mode in ['GOOGLE', 'CUSTOM', 'REMOVED'];
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'carName', 'carModel', 'carNumber', 'driverName',
@@ -111,6 +115,24 @@ service cloud.firestore {
         && data.currentPlanName is string && data.currentPlanName.size() <= 120
         && data.language is string && isValidLanguage(data.language)
         && data.themeMode is string && isValidThemeMode(data.themeMode)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfileAvatar(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'dataUrl', 'sourceMode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'dataUrl', 'sourceMode', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && (data.ownerId == request.auth.uid || isAdmin())
+        && isValidId(data.ownerId)
+        && data.sourceMode is string && isValidAvatarSourceMode(data.sourceMode)
+        && data.dataUrl is string
+        && data.dataUrl.size() <= 65000
+        && (data.dataUrl == '' || data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -346,6 +368,30 @@ service cloud.firestore {
           )
         );
       allow delete: if isAdmin() && isValidId(userId);
+
+      // Subcollection: /users/{userId}/profileAvatar/{avatarId}
+      match /profileAvatar/{avatarId} {
+        allow get: if isOwnerOrAdmin(userId) && isValidId(userId) && avatarId == 'current' && parentUserExists(userId);
+        allow list: if isAdmin();
+        allow create: if isOwnerOrAdmin(userId)
+          && isValidId(userId) && avatarId == 'current'
+          && isValidProfileAvatar(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwnerOrAdmin(userId)
+          && isValidId(userId) && avatarId == 'current'
+          && isValidProfileAvatar(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['dataUrl', 'sourceMode', 'updatedAt'])
+          );
+        allow delete: if isAdmin() && isValidId(userId) && avatarId == 'current' && parentUserExists(userId);
+      }
 
       // Subcollection: /users/{userId}/trips/{tripId}
       match /trips/{tripId} {

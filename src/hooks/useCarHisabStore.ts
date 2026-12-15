@@ -5,6 +5,7 @@ import type {
   AppLanguage,
   AppScreen,
   AppThemeMode,
+  AvatarSourceMode,
   BookingEntity,
   BookingStatus,
   DashboardStats,
@@ -23,6 +24,7 @@ import { exportTripsToCsv, exportTripsToPdfPrint } from '../services/exportManag
 import { auth, googleProvider, isQuotaExceededMessage } from '../firebase';
 import { firestoreSync } from '../services/firestoreSync';
 import { adminFirestore, isVerifiedAdminUser } from '../services/adminFirestore';
+import { isValidCompressedAvatarDataUrl } from '../utils/avatarImage';
 
 export function parseDateStringToMillis(dateStr: string): number {
   const trimmed = dateStr.trim();
@@ -257,12 +259,30 @@ export function useCarHisabStore() {
         const bundle = await firestoreSync.loadUserCloudBundle(firebaseUser.uid);
         if (cancelled) return;
         if (!bundle.existsInCloud) {
+          const localProf = localStorageRepo.getProfile();
+          const hasCustomLocal =
+            localProf.avatarSourceMode === 'CUSTOM' &&
+            isValidCompressedAvatarDataUrl(localProf.profileImageUri);
+          const resolvedMode: AvatarSourceMode =
+            localProf.avatarSourceMode === 'REMOVED'
+              ? 'REMOVED'
+              : hasCustomLocal
+                ? 'CUSTOM'
+                : 'GOOGLE';
+          const resolvedUri =
+            resolvedMode === 'REMOVED'
+              ? null
+              : resolvedMode === 'CUSTOM'
+                ? localProf.profileImageUri
+                : firebaseUser.photoURL || localProf.profileImageUri || null;
+
           const seededProfile: UserProfile = {
-            ...localStorageRepo.getProfile(),
-            driverName:
-              localStorageRepo.getProfile().driverName || firebaseUser.displayName || '',
-            driverEmail: firebaseUser.email || localStorageRepo.getProfile().driverEmail,
-            savedEmail: firebaseUser.email || localStorageRepo.getProfile().savedEmail,
+            ...localProf,
+            driverName: localProf.driverName || firebaseUser.displayName || '',
+            driverEmail: firebaseUser.email || localProf.driverEmail,
+            savedEmail: firebaseUser.email || localProf.savedEmail,
+            profileImageUri: resolvedUri,
+            avatarSourceMode: resolvedMode,
             isLoggedIn: true,
           };
           await firestoreSync.ensureUserDocument(
@@ -271,6 +291,12 @@ export function useCarHisabStore() {
             localStorageRepo.getLanguage(),
             localStorageRepo.getThemeMode(),
           );
+          if (resolvedMode === 'CUSTOM' || resolvedMode === 'REMOVED') {
+            await firestoreSync.saveProfileAvatar(firebaseUser.uid, {
+              dataUrl: resolvedMode === 'CUSTOM' ? (resolvedUri ?? '') : '',
+              sourceMode: resolvedMode,
+            });
+          }
           if (!cancelled) {
             setUserProfileState(seededProfile);
             localStorageRepo.setProfile(seededProfile);
@@ -279,11 +305,56 @@ export function useCarHisabStore() {
         }
 
         if (bundle.profile) {
+          const localProf = localStorageRepo.getProfile();
+          let nextUri: string | null = null;
+          let nextMode: AvatarSourceMode = 'GOOGLE';
+          let shouldBackfillAvatar = false;
+
+          if (bundle.avatar) {
+            nextMode = bundle.avatar.sourceMode;
+            if (bundle.avatar.sourceMode === 'REMOVED') {
+              nextUri = null;
+            } else if (bundle.avatar.sourceMode === 'CUSTOM' && bundle.avatar.dataUrl) {
+              nextUri = bundle.avatar.dataUrl;
+            } else {
+              nextUri = firebaseUser.photoURL || bundle.profile.profileImageUri || null;
+            }
+          } else if (localProf.avatarSourceMode === 'REMOVED') {
+            nextMode = 'REMOVED';
+            nextUri = null;
+            shouldBackfillAvatar = true;
+          } else if (
+            localProf.avatarSourceMode === 'CUSTOM' &&
+            isValidCompressedAvatarDataUrl(localProf.profileImageUri)
+          ) {
+            nextMode = 'CUSTOM';
+            nextUri = localProf.profileImageUri;
+            shouldBackfillAvatar = true;
+          } else {
+            nextMode = 'GOOGLE';
+            nextUri =
+              firebaseUser.photoURL ||
+              bundle.profile.profileImageUri ||
+              localProf.profileImageUri ||
+              null;
+          }
+
+          if (shouldBackfillAvatar) {
+            void firestoreSync
+              .saveProfileAvatar(firebaseUser.uid, {
+                dataUrl: nextMode === 'CUSTOM' ? (nextUri ?? '') : '',
+                sourceMode: nextMode,
+              })
+              .catch(handleCloudAsyncError);
+          }
+
           setUserProfileState((prev) => {
             const merged: UserProfile = {
               ...prev,
               ...bundle.profile,
               driverEmail: firebaseUser.email || bundle.profile?.driverEmail || prev.driverEmail,
+              profileImageUri: nextUri,
+              avatarSourceMode: nextMode,
               isLoggedIn: true,
             };
             localStorageRepo.setProfile(merged);
@@ -480,15 +551,40 @@ export function useCarHisabStore() {
   );
 
   const updateProfilePhoto = useCallback(
-    (photoUri: string | null) => {
-      const next = { ...userProfile, profileImageUri: photoUri };
+    async (photoUri: string | null, explicitMode?: AvatarSourceMode): Promise<boolean> => {
+      const nextMode: AvatarSourceMode =
+        photoUri === null
+          ? 'REMOVED'
+          : explicitMode ??
+            (photoUri.startsWith('http://') || photoUri.startsWith('https://')
+              ? 'GOOGLE'
+              : 'CUSTOM');
+      const next: UserProfile = {
+        ...userProfile,
+        profileImageUri: photoUri,
+        avatarSourceMode: nextMode,
+      };
       setUserProfileState(next);
       localStorageRepo.setProfile(next);
+
       if (verifiedCloudUid) {
-        void firestoreSync.syncProfileDetails(verifiedCloudUid, next).catch(handleCloudAsyncError);
+        try {
+          await firestoreSync.ensureUserDocument(verifiedCloudUid, next, language, themeMode);
+          await firestoreSync.saveProfileAvatar(verifiedCloudUid, {
+            dataUrl: nextMode === 'CUSTOM' ? (photoUri ?? '') : '',
+            sourceMode: nextMode,
+          });
+          if (nextMode === 'REMOVED' || nextMode === 'GOOGLE') {
+            await firestoreSync.syncProfileDetails(verifiedCloudUid, next);
+          }
+        } catch (err) {
+          handleCloudAsyncError(err);
+          return false;
+        }
       }
+      return true;
     },
-    [handleCloudAsyncError, userProfile, verifiedCloudUid],
+    [handleCloudAsyncError, language, themeMode, userProfile, verifiedCloudUid],
   );
 
   const updateFullProfile = useCallback(
@@ -593,13 +689,30 @@ export function useCarHisabStore() {
       const cred = await signInWithPopup(auth, googleProvider);
       const user = cred.user;
       const cleanEmail = (user.email || '').trim().toLowerCase();
+      const hasCustomLocal =
+        userProfile.avatarSourceMode === 'CUSTOM' &&
+        isValidCompressedAvatarDataUrl(userProfile.profileImageUri);
+      const nextMode: AvatarSourceMode =
+        userProfile.avatarSourceMode === 'REMOVED'
+          ? 'REMOVED'
+          : hasCustomLocal
+            ? 'CUSTOM'
+            : 'GOOGLE';
+      const nextPhotoUri =
+        nextMode === 'REMOVED'
+          ? null
+          : nextMode === 'CUSTOM'
+            ? userProfile.profileImageUri
+            : user.photoURL || userProfile.profileImageUri || null;
+
       const nextProfile: UserProfile = {
         ...userProfile,
         driverName: userProfile.driverName || user.displayName || '',
         driverEmail: cleanEmail || userProfile.driverEmail,
         savedEmail: cleanEmail || userProfile.savedEmail,
         rememberEmail: true,
-        profileImageUri: userProfile.profileImageUri || user.photoURL || null,
+        profileImageUri: nextPhotoUri,
+        avatarSourceMode: nextMode,
         isLoggedIn: true,
       };
       setUserProfileState(nextProfile);
@@ -621,6 +734,11 @@ export function useCarHisabStore() {
             mobilService: mobilServiceInfo,
             trips: allTrips,
             bookings: allBookings,
+          });
+        } else if (nextMode === 'CUSTOM' || nextMode === 'REMOVED') {
+          await firestoreSync.saveProfileAvatar(user.uid, {
+            dataUrl: nextMode === 'CUSTOM' ? (nextPhotoUri ?? '') : '',
+            sourceMode: nextMode,
           });
         }
       }
@@ -1597,6 +1715,7 @@ export function useCarHisabStore() {
 
     authReady,
     firebaseUser,
+    googlePhotoUrl: firebaseUser?.photoURL ?? null,
     isAdminUser,
     isCloudSyncing,
     signInWithGoogle,

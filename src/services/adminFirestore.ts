@@ -246,8 +246,9 @@ export const adminFirestore = {
       const mobilPath = `users/${uid}/mobilServices/current`;
       const payPath = `users/${uid}/paymentRequests`;
       const msgPath = `users/${uid}/adminMessages`;
+      const avatarPath = `users/${uid}/profileAvatar/current`;
 
-      const [tripsSnap, bookingsSnap, docsSnap, mobilSnap, paySnap, msgSnap] = await Promise.all([
+      const [tripsSnap, bookingsSnap, docsSnap, mobilSnap, paySnap, msgSnap, avatarSnap] = await Promise.all([
         getDocs(query(collection(db, tripsPath), limit(200))).catch((err) =>
           handleFirestoreError(err, OperationType.LIST, tripsPath),
         ),
@@ -262,7 +263,19 @@ export const adminFirestore = {
         getDocs(query(collection(db, msgPath), limit(100))).catch((err) =>
           handleFirestoreError(err, OperationType.LIST, msgPath),
         ),
+        getDoc(doc(db, avatarPath)).catch((err) => handleFirestoreError(err, OperationType.GET, avatarPath)),
       ]);
+
+      if (avatarSnap.exists()) {
+        const aData = avatarSnap.data();
+        if (aData.sourceMode === 'REMOVED') {
+          user.profile.profileImageUri = null;
+          user.profile.avatarSourceMode = 'REMOVED';
+        } else if (aData.sourceMode === 'CUSTOM' && aData.dataUrl) {
+          user.profile.profileImageUri = String(aData.dataUrl);
+          user.profile.avatarSourceMode = 'CUSTOM';
+        }
+      }
 
       const trips = tripsSnap.docs
         .map((d) => mapTripDoc(uid, d.data()))
@@ -386,13 +399,14 @@ export const adminFirestore = {
   async adminDeleteUserAndRecords(uid: string): Promise<void> {
     const userPath = `users/${uid}`;
     try {
-      const [tripsSnap, bookingsSnap, paySnap, msgSnap, docsSnap, mobilSnap] = await Promise.all([
+      const [tripsSnap, bookingsSnap, paySnap, msgSnap, docsSnap, mobilSnap, avatarSnap] = await Promise.all([
         getDocs(query(collection(db, `users/${uid}/trips`), limit(400))),
         getDocs(query(collection(db, `users/${uid}/bookings`), limit(400))),
         getDocs(query(collection(db, `users/${uid}/paymentRequests`), limit(200))),
         getDocs(query(collection(db, `users/${uid}/adminMessages`), limit(200))),
         getDoc(doc(db, `users/${uid}/vehicleDocuments/current`)),
         getDoc(doc(db, `users/${uid}/mobilServices/current`)),
+        getDoc(doc(db, `users/${uid}/profileAvatar/current`)),
       ]);
 
       const refsToDelete = [
@@ -402,6 +416,7 @@ export const adminFirestore = {
         ...msgSnap.docs.map((d) => d.ref),
         ...(docsSnap.exists() ? [docsSnap.ref] : []),
         ...(mobilSnap.exists() ? [mobilSnap.ref] : []),
+        ...(avatarSnap.exists() ? [avatarSnap.ref] : []),
       ];
 
       // Delete subcollections first in chunks <= 400 so parentUserExists(uid) remains true

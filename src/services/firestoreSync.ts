@@ -16,6 +16,7 @@ import { OperationType, db, handleFirestoreError } from '../firebase';
 import type {
   AppLanguage,
   AppThemeMode,
+  AvatarSourceMode,
   BookingEntity,
   BookingStatus,
   MobilServiceInfo,
@@ -23,6 +24,7 @@ import type {
   UserProfile,
   VehicleDocuments,
 } from '../types/carHisab';
+import { isValidCompressedAvatarDataUrl, MAX_AVATAR_DATA_URL_LENGTH } from '../utils/avatarImage';
 
 // Blueprint-synchronized volumetric limits & regex constants
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
@@ -185,9 +187,15 @@ export function buildMobilPayload(uid: string, service: MobilServiceInfo) {
   };
 }
 
+export interface CloudAvatarState {
+  dataUrl: string;
+  sourceMode: AvatarSourceMode;
+}
+
 export interface CloudUserBundle {
   existsInCloud: boolean;
   profile: Partial<UserProfile> | null;
+  avatar: CloudAvatarState | null;
   language?: AppLanguage;
   themeMode?: AppThemeMode;
   trips: TripEntity[];
@@ -229,6 +237,7 @@ export const firestoreSync = {
         return {
           existsInCloud: false,
           profile: null,
+          avatar: null,
           trips: [],
           bookings: [],
           documents: null,
@@ -241,8 +250,9 @@ export const firestoreSync = {
       const bookingsPath = `users/${uid}/bookings`;
       const docsPath = `users/${uid}/vehicleDocuments/current`;
       const mobilPath = `users/${uid}/mobilServices/current`;
+      const avatarPath = `users/${uid}/profileAvatar/current`;
 
-      const [tripsSnap, bookingsSnap, docsSnap, mobilSnap] = await Promise.all([
+      const [tripsSnap, bookingsSnap, docsSnap, mobilSnap, avatarSnap] = await Promise.all([
         getDocs(query(collection(db, tripsPath), orderBy('dateMillis', 'desc'), limit(200))).catch((err) =>
           handleFirestoreError(err, OperationType.LIST, tripsPath),
         ),
@@ -251,6 +261,7 @@ export const firestoreSync = {
         ),
         getDoc(doc(db, docsPath)).catch((err) => handleFirestoreError(err, OperationType.GET, docsPath)),
         getDoc(doc(db, mobilPath)).catch((err) => handleFirestoreError(err, OperationType.GET, mobilPath)),
+        getDoc(doc(db, avatarPath)).catch((err) => handleFirestoreError(err, OperationType.GET, avatarPath)),
       ]);
 
       const trips: TripEntity[] = tripsSnap.docs.map((d) => {
@@ -323,6 +334,30 @@ export const firestoreSync = {
           }
         : null;
 
+      const avatar: CloudAvatarState | null = avatarSnap.exists()
+        ? {
+            dataUrl: String(avatarSnap.data().dataUrl || ''),
+            sourceMode: (['GOOGLE', 'CUSTOM', 'REMOVED'].includes(String(avatarSnap.data().sourceMode))
+              ? avatarSnap.data().sourceMode
+              : 'GOOGLE') as AvatarSourceMode,
+          }
+        : null;
+
+      const remoteGooglePhoto = uData.photoUrl ? String(uData.photoUrl) : null;
+      let resolvedPhotoUri: string | null = remoteGooglePhoto;
+      let resolvedSourceMode: AvatarSourceMode = 'GOOGLE';
+
+      if (avatar) {
+        resolvedSourceMode = avatar.sourceMode;
+        if (avatar.sourceMode === 'REMOVED') {
+          resolvedPhotoUri = null;
+        } else if (avatar.sourceMode === 'CUSTOM' && avatar.dataUrl) {
+          resolvedPhotoUri = avatar.dataUrl;
+        } else {
+          resolvedPhotoUri = remoteGooglePhoto;
+        }
+      }
+
       return {
         existsInCloud: true,
         profile: {
@@ -335,7 +370,8 @@ export const firestoreSync = {
           birthDate: String(uData.birthDate || ''),
           driverPhone: String(uData.driverPhone || ''),
           driverEmail: String(uData.driverEmail || ''),
-          profileImageUri: uData.photoUrl ? String(uData.photoUrl) : null,
+          profileImageUri: resolvedPhotoUri,
+          avatarSourceMode: resolvedSourceMode,
           nidFrontAttached: Boolean(uData.nidFrontAttached),
           nidBackAttached: Boolean(uData.nidBackAttached),
           selfieAttached: Boolean(uData.selfieAttached),
@@ -347,6 +383,7 @@ export const firestoreSync = {
           userUniqueKey: String(uData.userUniqueKey || ''),
           currentPlanName: String(uData.currentPlanName || ''),
         },
+        avatar,
         language: uData.language as AppLanguage | undefined,
         themeMode: uData.themeMode as AppThemeMode | undefined,
         trips,
@@ -359,26 +396,65 @@ export const firestoreSync = {
     }
   },
 
+  async saveProfileAvatar(uid: string, input: CloudAvatarState): Promise<void> {
+    const path = `users/${uid}/profileAvatar/current`;
+    const ref = doc(db, 'users', uid, 'profileAvatar', 'current');
+    const cleanDataUrl =
+      input.sourceMode === 'CUSTOM' && isValidCompressedAvatarDataUrl(input.dataUrl)
+        ? input.dataUrl.slice(0, MAX_AVATAR_DATA_URL_LENGTH)
+        : '';
+    const finalMode: AvatarSourceMode =
+      input.sourceMode === 'CUSTOM' && !cleanDataUrl ? 'GOOGLE' : input.sourceMode;
+
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          ownerId: uid,
+          dataUrl: cleanDataUrl,
+          sourceMode: finalMode,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(ref, {
+          dataUrl: cleanDataUrl,
+          sourceMode: finalMode,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+
   async syncProfileDetails(uid: string, profile: UserProfile): Promise<void> {
     const path = `users/${uid}`;
+    const updatePayload: Record<string, unknown> = {
+      carName: clampStr(profile.carName, MAX_CAR_NAME),
+      carModel: clampStr(profile.carModel, MAX_CAR_MODEL),
+      carNumber: clampStr(profile.carNumber, MAX_CAR_NUMBER),
+      driverName: clampStr(profile.driverName, MAX_DRIVER_NAME),
+      driverNameBangla: clampStr(profile.driverNameBangla, MAX_DRIVER_NAME),
+      driverNameEnglish: clampStr(profile.driverNameEnglish, MAX_DRIVER_NAME),
+      birthDate: clampStr(profile.birthDate, MAX_BIRTH_DATE),
+      driverPhone: clampStr(profile.driverPhone, MAX_PHONE),
+      driverEmail: clampStr(profile.driverEmail, MAX_EMAIL),
+      nidFrontAttached: Boolean(profile.nidFrontAttached),
+      nidBackAttached: Boolean(profile.nidBackAttached),
+      selfieAttached: Boolean(profile.selfieAttached),
+      isProfileCompleted: Boolean(profile.isProfileCompleted),
+      updatedAt: serverTimestamp(),
+    };
+
+    if (profile.avatarSourceMode === 'REMOVED') {
+      updatePayload.photoUrl = '';
+    } else if (profile.profileImageUri && profile.profileImageUri.startsWith('http')) {
+      updatePayload.photoUrl = sanitizeRemotePhotoUrl(profile.profileImageUri);
+    }
+
     try {
-      await updateDoc(doc(db, 'users', uid), {
-        carName: clampStr(profile.carName, MAX_CAR_NAME),
-        carModel: clampStr(profile.carModel, MAX_CAR_MODEL),
-        carNumber: clampStr(profile.carNumber, MAX_CAR_NUMBER),
-        driverName: clampStr(profile.driverName, MAX_DRIVER_NAME),
-        driverNameBangla: clampStr(profile.driverNameBangla, MAX_DRIVER_NAME),
-        driverNameEnglish: clampStr(profile.driverNameEnglish, MAX_DRIVER_NAME),
-        birthDate: clampStr(profile.birthDate, MAX_BIRTH_DATE),
-        driverPhone: clampStr(profile.driverPhone, MAX_PHONE),
-        driverEmail: clampStr(profile.driverEmail, MAX_EMAIL),
-        photoUrl: sanitizeRemotePhotoUrl(profile.profileImageUri),
-        nidFrontAttached: Boolean(profile.nidFrontAttached),
-        nidBackAttached: Boolean(profile.nidBackAttached),
-        selfieAttached: Boolean(profile.selfieAttached),
-        isProfileCompleted: Boolean(profile.isProfileCompleted),
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(doc(db, 'users', uid), updatePayload);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
@@ -617,6 +693,16 @@ export const firestoreSync = {
       await firestoreSync.syncProfileDetails(uid, state.profile);
       await firestoreSync.syncPreferences(uid, state.language, state.themeMode);
       await firestoreSync.syncSubscription(uid, state.profile);
+    }
+    if (
+      state.profile.avatarSourceMode === 'REMOVED' ||
+      (state.profile.avatarSourceMode === 'CUSTOM' &&
+        isValidCompressedAvatarDataUrl(state.profile.profileImageUri))
+    ) {
+      await firestoreSync.saveProfileAvatar(uid, {
+        dataUrl: state.profile.avatarSourceMode === 'CUSTOM' ? (state.profile.profileImageUri ?? '') : '',
+        sourceMode: state.profile.avatarSourceMode,
+      });
     }
     await firestoreSync.saveVehicleDocuments(uid, state.documents);
     await firestoreSync.saveMobilService(uid, state.mobilService);

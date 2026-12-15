@@ -188,6 +188,8 @@ export interface MobilServiceInfo {
   generalNotes: string;
 }
 
+export type AvatarSourceMode = 'GOOGLE' | 'CUSTOM' | 'REMOVED';
+
 export interface UserProfile {
   carName: string;
   carModel: string;
@@ -199,6 +201,7 @@ export interface UserProfile {
   driverPhone: string;
   driverEmail: string;
   profileImageUri: string | null;
+  avatarSourceMode?: AvatarSourceMode;
   rememberEmail: boolean;
   savedEmail: string;
   nidFrontAttached: boolean;

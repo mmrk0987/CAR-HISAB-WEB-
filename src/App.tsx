@@ -332,6 +332,7 @@ export function App() {
           onOpenSubscription={() => store.navigateTo('SUBSCRIPTION')}
           onOpenLanguageSettings={() => store.navigateTo('LANGUAGE_SETTINGS')}
           cloudUserEmail={store.firebaseUser?.email ?? null}
+          googlePhotoUrl={store.googlePhotoUrl}
           isCloudSyncing={store.isCloudSyncing}
           isAdminUser={store.isAdminUser}
           onOpenAdminPanel={() => store.navigateTo('ADMIN_PANEL')}
