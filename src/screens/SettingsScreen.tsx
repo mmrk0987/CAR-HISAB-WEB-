@@ -14,6 +14,7 @@ import {
   LogOut,
   Monitor,
   Moon,
+  ShieldCheck,
   Star,
   Sun,
   Trash2,
@@ -29,6 +30,7 @@ import type {
 } from '../types/carHisab';
 import { AppStrings, formatDateTimeReadable } from '../i18n/appStrings';
 import { ExportDialog } from '../components/ExportDialog';
+import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface SettingsScreenProps {
   language: AppLanguage;
@@ -56,6 +58,8 @@ interface SettingsScreenProps {
   onOpenLanguageSettings: () => void;
   cloudUserEmail?: string | null;
   isCloudSyncing?: boolean;
+  isAdminUser?: boolean;
+  onOpenAdminPanel?: () => void;
   onSyncToCloud: () => void;
   onLogout: () => void;
   onToast: (msg: string) => void;
@@ -80,6 +84,8 @@ export function SettingsScreen({
   onOpenLanguageSettings,
   cloudUserEmail = null,
   isCloudSyncing = false,
+  isAdminUser = false,
+  onOpenAdminPanel,
   onSyncToCloud,
   onLogout,
   onToast,
@@ -179,6 +185,32 @@ export function SettingsScreen({
           {isBn ? 'এডিট' : 'Edit'}
         </button>
       </div>
+
+      {/* Verified Admin Control Panel Shortcut (mdmahfuj0987@gmail.com only) */}
+      {isAdminUser && onOpenAdminPanel && (
+        <button
+          type="button"
+          onClick={onOpenAdminPanel}
+          className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border-2 border-black bg-neutral-50 p-4 text-left transition hover:bg-neutral-100 dark:border-white dark:bg-neutral-900 dark:hover:bg-neutral-800"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black text-white dark:bg-white dark:text-black">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold">
+                {isBn ? 'এডমিন কন্ট্রোল প্যানেল' : 'Admin Control Panel'}
+              </div>
+              <div className="truncate text-xs text-neutral-600 dark:text-neutral-400">
+                {isBn
+                  ? 'সব ইউজার, ট্রিপ, বুকিং, পেমেন্ট ও অথরিটি মেসেজ নিয়ন্ত্রণ করুন'
+                  : 'Monitor & manage all users, trips, bookings, payments & messages'}
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0" />
+        </button>
+      )}
 
       {/* Theme Toggle Row */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
@@ -320,6 +352,9 @@ export function SettingsScreen({
           <ChevronRight className="h-4 w-4 text-neutral-400" />
         </button>
       </div>
+
+      {/* Install PWA Card */}
+      <PWAInstallButton language={language} variant="card" />
 
       {/* Backup & Cloud Sync Card */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">

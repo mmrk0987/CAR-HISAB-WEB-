@@ -2,6 +2,7 @@ import type {
   AppLanguage,
   AppThemeMode,
   BookingEntity,
+  DriveTrafficPreferences,
   MobilServiceInfo,
   TripEntity,
   UserProfile,
@@ -18,7 +19,17 @@ const KEYS = {
   BOOKINGS: 'car_hisab_bookings',
   LAST_BACKUP_TIME: 'car_hisab_last_backup_time',
   LOCAL_ACCOUNTS: 'car_hisab_local_accounts',
+  DRIVE_TRAFFIC_PREFS: 'car_hisab_drive_traffic_prefs',
 };
+
+export function createDefaultDriveTrafficPrefs(): DriveTrafficPreferences {
+  return {
+    voiceEnabled: true,
+    notificationsEnabled: true,
+    avoidTolls: false,
+    radiusKm: 50,
+  };
+}
 
 export function createDefaultProfile(): UserProfile {
   const now = Date.now();
@@ -113,7 +124,13 @@ export const localStorageRepo = {
   },
 
   getProfile(): UserProfile {
-    return { ...createDefaultProfile(), ...safeParse(localStorage.getItem(KEYS.PROFILE), {}) };
+    const p = { ...createDefaultProfile(), ...safeParse(localStorage.getItem(KEYS.PROFILE), {}) };
+    p.isFreeTrialActive = true;
+    p.currentPlanName = 'লাইফটাইম ফ্রি (Lifetime Free)';
+    if (!p.subscriptionExpiryMillis || p.subscriptionExpiryMillis < Date.now()) {
+      p.subscriptionExpiryMillis = Date.now() + 3650 * 24 * 60 * 60 * 1000;
+    }
+    return p;
   },
   setProfile(profile: UserProfile) {
     localStorage.setItem(KEYS.PROFILE, JSON.stringify(profile));
@@ -178,5 +195,15 @@ export const localStorageRepo = {
       birthDate: birthDate ?? accounts[clean]?.birthDate ?? '',
     };
     localStorage.setItem(KEYS.LOCAL_ACCOUNTS, JSON.stringify(accounts));
+  },
+
+  getDriveTrafficPrefs(): DriveTrafficPreferences {
+    return {
+      ...createDefaultDriveTrafficPrefs(),
+      ...safeParse(localStorage.getItem(KEYS.DRIVE_TRAFFIC_PREFS), {}),
+    };
+  },
+  setDriveTrafficPrefs(prefs: DriveTrafficPreferences) {
+    localStorage.setItem(KEYS.DRIVE_TRAFFIC_PREFS, JSON.stringify(prefs));
   },
 };

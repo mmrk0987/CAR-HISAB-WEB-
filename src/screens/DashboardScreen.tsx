@@ -12,19 +12,23 @@ import {
   Edit3,
   FileText,
   FolderOpen,
+  Navigation,
   Plus,
   RotateCcw,
   Settings,
+  ShieldCheck,
   TrendingDown,
   TrendingUp,
   User,
   Wrench,
   X,
 } from 'lucide-react';
-import type { AppLanguage, TripEntity, UserProfile } from '../types/carHisab';
+import type { AdminMessageEntity, AppLanguage, TripEntity, UserProfile } from '../types/carHisab';
 import { BENGALI_MONTHS, ENGLISH_MONTHS, formatTaka } from '../i18n/appStrings';
 import { EditTripDialog } from '../components/EditTripDialog';
 import { MonthlySummaryView } from '../components/MonthlySummaryView';
+import { PWAInstallButton } from '../components/PWAInstallButton';
+import { AdminAuthorityInboxCard } from '../components/AdminAuthorityInboxCard';
 import type { MonthlySummaryData } from '../types/carHisab';
 
 interface DashboardScreenProps {
@@ -33,16 +37,25 @@ interface DashboardScreenProps {
   allTrips: TripEntity[];
   selectedMonthOffset: number;
   monthlySummary: MonthlySummaryData;
+  driveModeActive: boolean;
   onChangeMonthOffset: (delta: number) => void;
   onSelectMonthYear: (year: number, month: number) => void;
   onResetToCurrentMonth: () => void;
   onAddTripClick: () => void;
+  onOpenLiveTraffic: () => void;
   onOpenSettings: () => void;
   onOpenBookings: () => void;
   onOpenVehicleDocs: () => void;
   onOpenMonthTrips: (year: number, month: number) => void;
   onUpdateTrip: (trip: TripEntity) => void;
   onSaveQuickProfile: (driverName: string, carNumber: string, carModel: string) => void;
+  isAdminUser?: boolean;
+  isCloudSynced?: boolean;
+  adminMessages?: AdminMessageEntity[];
+  unreadAdminMessagesCount?: number;
+  onMarkAdminMessagesRead?: () => void;
+  onReplyToAdmin?: (subject: string, body: string) => Promise<boolean>;
+  onOpenAdminPanel?: () => void;
 }
 
 function evaluateCalcExpression(expr: string): number | null {
@@ -104,16 +117,25 @@ export function DashboardScreen({
   allTrips,
   selectedMonthOffset,
   monthlySummary,
+  driveModeActive,
   onChangeMonthOffset,
   onSelectMonthYear,
   onResetToCurrentMonth,
   onAddTripClick,
+  onOpenLiveTraffic,
   onOpenSettings,
   onOpenBookings,
   onOpenVehicleDocs,
   onOpenMonthTrips,
   onUpdateTrip,
   onSaveQuickProfile,
+  isAdminUser = false,
+  isCloudSynced = false,
+  adminMessages = [],
+  unreadAdminMessagesCount = 0,
+  onMarkAdminMessagesRead,
+  onReplyToAdmin,
+  onOpenAdminPanel,
 }: DashboardScreenProps) {
   const isBn = language === 'BANGLA';
 
@@ -261,14 +283,27 @@ export function DashboardScreen({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Settings"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
-          >
-            <Settings className="h-5 w-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {isAdminUser && onOpenAdminPanel && (
+              <button
+                type="button"
+                onClick={onOpenAdminPanel}
+                className="flex h-10 items-center gap-1.5 rounded-xl bg-black px-3 text-xs font-extrabold text-white transition hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>{isBn ? 'এডমিন' : 'Admin'}</span>
+              </button>
+            )}
+            <PWAInstallButton language={language} variant="compact" />
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Settings"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+            >
+              <Settings className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {/* Month Navigator */}
@@ -315,6 +350,22 @@ export function DashboardScreen({
           </div>
         </div>
       </div>
+
+      {/* Admin Authority Messages Inbox & Reply Card */}
+      <AdminAuthorityInboxCard
+        language={language}
+        isCloudSynced={isCloudSynced}
+        messages={adminMessages}
+        unreadCount={unreadAdminMessagesCount}
+        onMarkRead={() => {
+          onMarkAdminMessagesRead?.();
+        }}
+        onReply={async (subject, body) => {
+          if (!onReplyToAdmin) return false;
+          return onReplyToAdmin(subject, body);
+        }}
+        onOpenSettings={onOpenSettings}
+      />
 
       {/* Backup Reminder Banner */}
       <button
@@ -418,6 +469,55 @@ export function DashboardScreen({
           </div>
         </button>
       </div>
+
+      {/* 50 km Live Traffic & Drive Mode Quick Launch */}
+      <button
+        type="button"
+        onClick={onOpenLiveTraffic}
+        className={`flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+          driveModeActive
+            ? 'border-emerald-500 bg-emerald-50/70 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50'
+            : 'border-neutral-200 bg-white hover:border-black dark:border-neutral-800 dark:bg-neutral-950 dark:hover:border-white/60'
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+              driveModeActive
+                ? 'bg-emerald-600 text-white'
+                : 'bg-black text-white dark:bg-white dark:text-black'
+            }`}
+          >
+            <Navigation className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-sm font-extrabold">
+                {isBn ? 'লাইভ ট্রাফিক ও ড্রাইভ মোড' : 'Live Traffic & Drive Mode'}
+              </span>
+            </div>
+            <p className="truncate text-xs text-neutral-600 dark:text-neutral-400">
+              {driveModeActive
+                ? isBn
+                  ? 'ড্রাইভ মোড চালু — ভয়েস পরামর্শ ও অ্যালার্ট সক্রিয়'
+                  : 'Drive Mode ON — voice escape advice & alerts active'
+                : isBn
+                  ? 'কোন লেনে জ্যাম কম/বেশি, ম্যাপ ও ভয়েস পরামর্শ দেখুন'
+                  : 'Check low vs heavy traffic lanes, map & voice escape advice'}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5 text-xs font-extrabold">
+          <span
+            className={
+              driveModeActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-black dark:text-white'
+            }
+          >
+            {driveModeActive ? (isBn ? 'চালু' : 'LIVE') : isBn ? 'খুলুন' : 'Open'}
+          </span>
+          <ArrowUpRight className="h-4 w-4" />
+        </div>
+      </button>
 
       {/* Quick Tools Row: Calculator, Bookings, Vehicle Docs */}
       <div className="grid grid-cols-3 gap-2.5">

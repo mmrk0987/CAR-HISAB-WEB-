@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser } from 'firebase/auth';
 import type {
+  AdminMessageEntity,
   AppLanguage,
   AppScreen,
   AppThemeMode,
   BookingEntity,
   BookingStatus,
   DashboardStats,
+  DriveTrafficPreferences,
   ExportFormat,
   MobilServiceInfo,
   MonthlySummaryData,
@@ -20,6 +22,7 @@ import { localStorageRepo } from '../services/storage';
 import { exportTripsToCsv, exportTripsToPdfPrint } from '../services/exportManager';
 import { auth, googleProvider, isQuotaExceededMessage } from '../firebase';
 import { firestoreSync } from '../services/firestoreSync';
+import { adminFirestore, isVerifiedAdminUser } from '../services/adminFirestore';
 
 export function parseDateStringToMillis(dateStr: string): number {
   const trimmed = dateStr.trim();
@@ -167,6 +170,15 @@ export function useCarHisabStore() {
   const [allTrips, setAllTripsState] = useState<TripEntity[]>(() => localStorageRepo.getTrips());
   const [allBookings, setAllBookingsState] = useState<BookingEntity[]>(() => localStorageRepo.getBookings());
   const [lastBackupTime, setLastBackupTimeState] = useState<number>(() => localStorageRepo.getLastBackupTime());
+  const [driveModeActive, setDriveModeActive] = useState(false);
+  const [driveTrafficPrefs, setDriveTrafficPrefsState] = useState<DriveTrafficPreferences>(() =>
+    localStorageRepo.getDriveTrafficPrefs(),
+  );
+
+  const updateDriveTrafficPrefs = useCallback((next: DriveTrafficPreferences) => {
+    setDriveTrafficPrefsState(next);
+    localStorageRepo.setDriveTrafficPrefs(next);
+  }, []);
 
   const [selectedMonthOffset, setSelectedMonthOffset] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -191,6 +203,7 @@ export function useCarHisabStore() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [adminMessages, setAdminMessages] = useState<AdminMessageEntity[]>([]);
   const hydratedUidRef = useRef<string | null>(null);
 
   // Toast feedback
@@ -339,12 +352,42 @@ export function useCarHisabStore() {
     }
   }, [isDark]);
 
-  const navigateTo = useCallback((screen: AppScreen) => {
-    if (screen !== 'ALL_TRIPS') {
-      setAllTripsTargetFolder(null);
+  const verifiedCloudUid =
+    authReady && firebaseUser && firebaseUser.emailVerified ? firebaseUser.uid : null;
+
+  const isAdminUser = useMemo(
+    () => authReady && isVerifiedAdminUser(firebaseUser),
+    [authReady, firebaseUser],
+  );
+
+  // Live Admin Authority messages subscription for authenticated verified user
+  useEffect(() => {
+    if (!verifiedCloudUid) {
+      setAdminMessages([]);
+      return;
     }
-    setCurrentScreen(screen);
-  }, []);
+    const unsubscribe = adminFirestore.subscribeUserAdminMessages(
+      verifiedCloudUid,
+      (msgs) => setAdminMessages(msgs),
+      (err) => {
+        console.error('Admin messages listener error:', err);
+      },
+    );
+    return unsubscribe;
+  }, [verifiedCloudUid]);
+
+  const navigateTo = useCallback(
+    (screen: AppScreen) => {
+      if (screen === 'ADMIN_PANEL' && !isAdminUser) {
+        return;
+      }
+      if (screen !== 'ALL_TRIPS') {
+        setAllTripsTargetFolder(null);
+      }
+      setCurrentScreen(screen);
+    },
+    [isAdminUser],
+  );
 
   const navigateToAllTripsMonth = useCallback((year: number, month: number) => {
     setAllTripsTargetFolder({ year, month });
@@ -354,9 +397,6 @@ export function useCarHisabStore() {
   const clearAllTripsTargetFolder = useCallback(() => {
     setAllTripsTargetFolder(null);
   }, []);
-
-  const verifiedCloudUid =
-    authReady && firebaseUser && firebaseUser.emailVerified ? firebaseUser.uid : null;
 
   const setLanguage = useCallback(
     (lang: AppLanguage) => {
@@ -1399,6 +1439,72 @@ export function useCarHisabStore() {
     verifiedCloudUid,
   ]);
 
+  const unreadAdminMessagesCount = useMemo(
+    () => adminMessages.filter((m) => m.senderRole === 'ADMIN' && !m.isReadByUser).length,
+    [adminMessages],
+  );
+
+  const markAdminMessagesRead = useCallback(async () => {
+    if (!verifiedCloudUid) return;
+    const unreadIds = adminMessages
+      .filter((m) => m.senderRole === 'ADMIN' && !m.isReadByUser)
+      .map((m) => m.docId);
+    if (unreadIds.length === 0) return;
+    try {
+      await adminFirestore.markAdminMessagesReadByUser(verifiedCloudUid, unreadIds);
+    } catch (err) {
+      handleCloudAsyncError(err);
+    }
+  }, [adminMessages, handleCloudAsyncError, verifiedCloudUid]);
+
+  const replyToAdminMessage = useCallback(
+    async (subject: string, body: string): Promise<boolean> => {
+      if (!verifiedCloudUid || !firebaseUser) {
+        showToast(
+          language === 'BANGLA'
+            ? 'রিপ্লাই পাঠাতে Google দিয়ে লগইন করুন।'
+            : 'Please sign in with Google to send a reply.',
+        );
+        return false;
+      }
+      const trimmedBody = body.trim();
+      if (!trimmedBody) {
+        showToast(language === 'BANGLA' ? 'বার্তা লিখুন।' : 'Please enter a message.');
+        return false;
+      }
+      try {
+        await firestoreSync.ensureUserDocument(
+          verifiedCloudUid,
+          userProfile,
+          language,
+          themeMode,
+        );
+        await adminFirestore.sendUserReplyMessage({
+          uid: verifiedCloudUid,
+          driverName: userProfile.driverName || firebaseUser.displayName || 'Driver',
+          driverEmail: firebaseUser.email || userProfile.driverEmail || '',
+          subject: subject.trim() || 'Reply to Admin Authority',
+          body: trimmedBody,
+        });
+        showToast(
+          language === 'BANGLA'
+            ? 'আপনার উত্তর Admin Authority-তে পাঠানো হয়েছে!'
+            : 'Reply sent to Admin Authority!',
+        );
+        return true;
+      } catch (err) {
+        handleCloudAsyncError(err);
+        showToast(
+          language === 'BANGLA'
+            ? 'বার্তা পাঠানো যায়নি। আবার চেষ্টা করুন।'
+            : 'Failed to send reply. Please try again.',
+        );
+        return false;
+      }
+    },
+    [firebaseUser, handleCloudAsyncError, language, showToast, themeMode, userProfile, verifiedCloudUid],
+  );
+
   return {
     currentScreen,
     navigateTo,
@@ -1491,8 +1597,19 @@ export function useCarHisabStore() {
 
     authReady,
     firebaseUser,
+    isAdminUser,
     isCloudSyncing,
     signInWithGoogle,
     syncNowToCloud,
+
+    adminMessages,
+    unreadAdminMessagesCount,
+    markAdminMessagesRead,
+    replyToAdminMessage,
+
+    driveModeActive,
+    setDriveModeActive,
+    driveTrafficPrefs,
+    updateDriveTrafficPrefs,
   };
 }

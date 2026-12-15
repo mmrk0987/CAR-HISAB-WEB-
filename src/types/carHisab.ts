@@ -9,6 +9,7 @@ export type AppScreen =
   | 'NID_VERIFY'
   | 'PROFILE_SETUP'
   | 'DASHBOARD'
+  | 'LIVE_TRAFFIC'
   | 'ADD_TRIP'
   | 'ALL_TRIPS'
   | 'SUBSCRIPTION'
@@ -16,7 +17,67 @@ export type AppScreen =
   | 'LANGUAGE_SETTINGS'
   | 'THEME_SETTINGS'
   | 'DOCUMENTS_SERVICES'
-  | 'BOOKINGS';
+  | 'BOOKINGS'
+  | 'ADMIN_PANEL';
+
+export type TrafficSeverity = 'LOW' | 'MODERATE' | 'HEAVY';
+
+export interface DriverPosition {
+  lat: number;
+  lng: number;
+  heading?: number | null;
+  speedKmh?: number | null;
+  label?: string;
+}
+
+export interface DriveTrafficPreferences {
+  voiceEnabled: boolean;
+  notificationsEnabled: boolean;
+  avoidTolls: boolean;
+  radiusKm: number;
+}
+
+export interface CorridorTrafficStatus {
+  id: string;
+  bearingDeg: number;
+  directionLabelBn: string;
+  directionLabelEn: string;
+  targetLatLng: { lat: number; lng: number };
+  distanceKm: number;
+  normalMinutes: number;
+  liveMinutes: number;
+  delayMinutes: number;
+  congestionRatio: number;
+  severity: TrafficSeverity;
+}
+
+export interface EvaluatedRouteLane {
+  routeIndex: number;
+  label: string;
+  description: string;
+  distanceKm: number;
+  durationMinutes: number;
+  staticMinutes: number;
+  delayMinutes: number;
+  minutesSavedVsWorst: number;
+  severity: TrafficSeverity;
+  clearPercent: number;
+  slowPercent: number;
+  jamPercent: number;
+  isRecommendedEscape: boolean;
+  warnings: string[];
+  routeObj: google.maps.routes.Route;
+}
+
+export interface TrafficAlertItem {
+  id: string;
+  signature: string;
+  severity: TrafficSeverity;
+  headline: string;
+  escapeAdvice: string;
+  spokenText: string;
+  createdAtMillis: number;
+}
 
 export type TripFilter = 'ALL' | 'TODAY' | 'THIS_MONTH' | 'PROFIT' | 'LOSS';
 
@@ -159,4 +220,54 @@ export interface DashboardStats {
   monthProfit: number;
   totalTrips: number;
   totalKm: number;
+}
+
+export type PaymentRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface PaymentRequestEntity {
+  docId: string;
+  ownerId: string;
+  userUniqueKey: string;
+  trxId: string;
+  screenshotAttached: boolean;
+  planName: string;
+  status: PaymentRequestStatus;
+  adminNote: string;
+  reviewedByEmail: string;
+  reviewedAtMillis: number;
+  createdAtMillis: number;
+}
+
+export type AdminMessageSenderRole = 'ADMIN' | 'USER';
+
+export interface AdminMessageEntity {
+  docId: string;
+  ownerId: string;
+  senderRole: AdminMessageSenderRole;
+  senderName: string;
+  senderEmail: string;
+  subject: string;
+  body: string;
+  isReadByUser: boolean;
+  isReadByAdmin: boolean;
+  createdAtMillis: number;
+}
+
+export interface AdminUserRecord {
+  uid: string;
+  profile: UserProfile;
+  language: AppLanguage;
+  themeMode: AppThemeMode;
+  createdAtMillis: number;
+  updatedAtMillis: number;
+}
+
+export interface AdminUserBundle {
+  user: AdminUserRecord;
+  trips: TripEntity[];
+  bookings: BookingEntity[];
+  documents: VehicleDocuments | null;
+  mobilService: MobilServiceInfo | null;
+  paymentRequests: PaymentRequestEntity[];
+  messages: AdminMessageEntity[];
 }

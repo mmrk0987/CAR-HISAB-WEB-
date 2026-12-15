@@ -46,20 +46,20 @@ const MAX_LOCATION = 160;
 const MAX_MOBIL_GRADE = 100;
 const MAX_TRX_ID = 80;
 
-function clampStr(value: string | null | undefined, maxLen: number): string {
+export function clampStr(value: string | null | undefined, maxLen: number): string {
   return (value ?? '').trim().slice(0, maxLen);
 }
 
-function clampNonEmpty(value: string | null | undefined, maxLen: number, fallback: string): string {
+export function clampNonEmpty(value: string | null | undefined, maxLen: number, fallback: string): string {
   const s = clampStr(value, maxLen);
   return s.length > 0 ? s : fallback.slice(0, maxLen);
 }
 
-function clampNonNeg(value: number): number {
+export function clampNonNeg(value: number): number {
   return Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
-function clampId(value: string | null | undefined, fallback: string, maxLen = MAX_UNIQUE_KEY): string {
+export function clampId(value: string | null | undefined, fallback: string, maxLen = MAX_UNIQUE_KEY): string {
   const cleaned = (value ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, maxLen);
   return cleaned.length > 0 && SAFE_ID_REGEX.test(cleaned) ? cleaned : fallback;
 }
@@ -72,7 +72,7 @@ function sanitizeRemotePhotoUrl(uri: string | null | undefined): string {
   return '';
 }
 
-function buildUserDocPayload(
+export function buildUserDocPayload(
   uid: string,
   profile: UserProfile,
   language: AppLanguage,
@@ -105,7 +105,7 @@ function buildUserDocPayload(
   };
 }
 
-function buildTripDocPayload(uid: string, trip: TripEntity) {
+export function buildTripDocPayload(uid: string, trip: TripEntity) {
   const rent = clampNonNeg(trip.rent);
   const gratuity = clampNonNeg(trip.gratuity);
   const maintenanceCost = clampNonNeg(trip.maintenanceCost);
@@ -132,7 +132,7 @@ function buildTripDocPayload(uid: string, trip: TripEntity) {
   };
 }
 
-function buildBookingDocPayload(uid: string, booking: BookingEntity) {
+export function buildBookingDocPayload(uid: string, booking: BookingEntity) {
   const totalFare = clampNonNeg(booking.totalFare);
   const advancePaid = clampNonNeg(booking.advancePaid);
   return {
@@ -154,7 +154,7 @@ function buildBookingDocPayload(uid: string, booking: BookingEntity) {
   };
 }
 
-function buildDocsPayload(uid: string, docs: VehicleDocuments) {
+export function buildDocsPayload(uid: string, docs: VehicleDocuments) {
   return {
     ownerId: uid,
     taxTokenExpiryMillis: clampNonNeg(docs.taxTokenExpiryMillis),
@@ -170,7 +170,7 @@ function buildDocsPayload(uid: string, docs: VehicleDocuments) {
   };
 }
 
-function buildMobilPayload(uid: string, service: MobilServiceInfo) {
+export function buildMobilPayload(uid: string, service: MobilServiceInfo) {
   return {
     ownerId: uid,
     currentOdometerKm: clampNonNeg(service.currentOdometerKm),

@@ -23,6 +23,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAdmin() {
+      return isVerifiedSignedIn() && request.auth.token.email == 'mdmahfuj0987@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -31,9 +35,14 @@ service cloud.firestore {
       return isVerifiedSignedIn() && request.auth.uid == userId;
     }
 
+    function isOwnerOrAdmin(userId) {
+      return isVerifiedOwner(userId) || isAdmin();
+    }
+
     function parentUserExists(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
-        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == userId
+        && (request.auth.uid == userId || isAdmin());
     }
 
     // Validation Blueprints (No existing() or diff() inside validators)
@@ -47,6 +56,14 @@ service cloud.firestore {
 
     function isValidBookingStatus(status) {
       return status in ['CONFIRMED', 'PENDING', 'COMPLETED', 'CANCELLED'];
+    }
+
+    function isValidPaymentStatus(status) {
+      return status in ['PENDING', 'APPROVED', 'REJECTED'];
+    }
+
+    function isValidMessageRole(role) {
+      return role in ['ADMIN', 'USER'];
     }
 
     function isValidUserProfile(data, userId) {
@@ -68,7 +85,8 @@ service cloud.firestore {
           'userUniqueKey', 'currentPlanName', 'language', 'themeMode',
           'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.ownerId is string && data.ownerId == userId
+        && (data.ownerId == request.auth.uid || isAdmin())
         && isValidId(data.ownerId)
         && data.carName is string && data.carName.size() <= 100
         && data.carModel is string && data.carModel.size() <= 100
@@ -111,7 +129,8 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.id is number && data.id > 0
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.ownerId is string && data.ownerId == userId
+        && (data.ownerId == request.auth.uid || isAdmin())
         && isValidId(data.ownerId)
         && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 160
         && data.vehicleId is string && data.vehicleId.size() >= 1 && data.vehicleId.size() <= 100
@@ -145,7 +164,8 @@ service cloud.firestore {
           'createdAtMillis', 'createdAt', 'updatedAt'
         ])
         && data.id is number && data.id > 0
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.ownerId is string && data.ownerId == userId
+        && (data.ownerId == request.auth.uid || isAdmin())
         && isValidId(data.ownerId)
         && data.passengerName is string && data.passengerName.size() >= 1 && data.passengerName.size() <= 120
         && data.passengerPhone is string && data.passengerPhone.size() <= 30
@@ -179,7 +199,8 @@ service cloud.firestore {
           'drivingLicenseExpiryMillis', 'drivingLicenseNumber',
           'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.ownerId is string && data.ownerId == userId
+        && (data.ownerId == request.auth.uid || isAdmin())
         && isValidId(data.ownerId)
         && data.taxTokenExpiryMillis is number && data.taxTokenExpiryMillis >= 0
         && data.taxTokenNumber is string && data.taxTokenNumber.size() <= 80
@@ -208,7 +229,8 @@ service cloud.firestore {
           'lastBrakeCheckKm', 'lastAirFilterKm', 'lastGearOilKm', 'generalNotes',
           'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.ownerId is string && data.ownerId == userId
+        && (data.ownerId == request.auth.uid || isAdmin())
         && isValidId(data.ownerId)
         && data.currentOdometerKm is number && data.currentOdometerKm >= 0
         && data.lastMobilChangeKm is number && data.lastMobilChangeKm >= 0
@@ -230,68 +252,112 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'userUniqueKey', 'trxId', 'screenshotAttached',
-          'planName', 'status', 'createdAt', 'updatedAt'
+          'planName', 'status', 'adminNote', 'reviewedByEmail',
+          'reviewedAtMillis', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.ownerId is string && data.ownerId == userId
+        && (data.ownerId == request.auth.uid || isAdmin())
         && isValidId(data.ownerId)
         && data.userUniqueKey is string && data.userUniqueKey.size() >= 1 && data.userUniqueKey.size() <= 64
         && data.userUniqueKey.matches('^[a-zA-Z0-9_\\-]+$')
         && data.trxId is string && data.trxId.size() >= 1 && data.trxId.size() <= 80
         && data.screenshotAttached is bool
         && data.planName is string && data.planName.size() <= 120
-        && data.status is string && data.status == 'PENDING'
+        && data.status is string && isValidPaymentStatus(data.status)
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+        && (!('reviewedByEmail' in data) || (data.reviewedByEmail is string && data.reviewedByEmail.size() <= 160))
+        && (!('reviewedAtMillis' in data) || (data.reviewedAtMillis is number && data.reviewedAtMillis >= 0))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
+    function isValidAdminMessage(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'senderRole', 'senderName', 'senderEmail',
+          'subject', 'body', 'isReadByUser', 'isReadByAdmin',
+          'createdAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'senderRole', 'senderName', 'senderEmail',
+          'subject', 'body', 'isReadByUser', 'isReadByAdmin',
+          'createdAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && (data.ownerId == request.auth.uid || isAdmin())
+        && isValidId(data.ownerId)
+        && data.senderRole is string && isValidMessageRole(data.senderRole)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.senderEmail is string && data.senderEmail.size() <= 160
+        && data.subject is string && data.subject.size() <= 140
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && data.isReadByUser is bool
+        && data.isReadByAdmin is bool
+        && data.createdAtMillis is number && data.createdAtMillis > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection-group read access strictly for verified Admin monitoring queues
+    match /{path=**}/paymentRequests/{requestId} {
+      allow read: if isAdmin();
+    }
+
+    match /{path=**}/adminMessages/{messageId} {
+      allow read: if isAdmin();
+    }
+
     // Collection: /users/{userId}
     match /users/{userId} {
-      allow get: if isVerifiedOwner(userId) && isValidId(userId);
-      allow list: if false;
-      allow create: if isVerifiedOwner(userId)
+      allow get: if isOwnerOrAdmin(userId) && isValidId(userId);
+      allow list: if isAdmin();
+      allow create: if isOwnerOrAdmin(userId)
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedOwner(userId)
+      allow update: if isOwnerOrAdmin(userId)
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
-        && incoming().registrationDateMillis == existing().registrationDateMillis
-        && incoming().userUniqueKey == existing().userUniqueKey
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Update driver/car/NID/avatar profile details
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'carName', 'carModel', 'carNumber', 'driverName', 'driverNameBangla',
-            'driverNameEnglish', 'birthDate', 'driverPhone', 'driverEmail',
-            'photoUrl', 'nidFrontAttached', 'nidBackAttached', 'selfieAttached',
-            'isProfileCompleted', 'updatedAt'
-          ]) ||
-          // Action 2: Update language or theme preferences
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'language', 'themeMode', 'updatedAt'
-          ]) ||
-          // Action 3: Activate subscription / trial state
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'isFreeTrialActive', 'trialMonthsRemaining', 'subscriptionExpiryMillis',
-            'currentPlanName', 'updatedAt'
-          ])
+          isAdmin() || (
+            incoming().registrationDateMillis == existing().registrationDateMillis
+            && incoming().userUniqueKey == existing().userUniqueKey
+            && (
+              // Action 1: Update driver/car/NID/avatar profile details
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'carName', 'carModel', 'carNumber', 'driverName', 'driverNameBangla',
+                'driverNameEnglish', 'birthDate', 'driverPhone', 'driverEmail',
+                'photoUrl', 'nidFrontAttached', 'nidBackAttached', 'selfieAttached',
+                'isProfileCompleted', 'updatedAt'
+              ]) ||
+              // Action 2: Update language or theme preferences
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'language', 'themeMode', 'updatedAt'
+              ]) ||
+              // Action 3: Activate subscription / trial state
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'isFreeTrialActive', 'trialMonthsRemaining', 'subscriptionExpiryMillis',
+                'currentPlanName', 'updatedAt'
+              ])
+            )
+          )
         );
-      allow delete: if false;
+      allow delete: if isAdmin() && isValidId(userId);
 
       // Subcollection: /users/{userId}/trips/{tripId}
       match /trips/{tripId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(tripId) && parentUserExists(userId);
-        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId)
+        allow get: if isOwnerOrAdmin(userId) && isValidId(userId) && isValidId(tripId) && parentUserExists(userId);
+        allow list: if isAdmin() || (isVerifiedOwner(userId) && existing().ownerId == request.auth.uid);
+        allow create: if isOwnerOrAdmin(userId)
           && isValidId(userId) && isValidId(tripId)
           && isValidTrip(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && parentUserExists(userId);
-        allow update: if isVerifiedOwner(userId)
+        allow update: if isOwnerOrAdmin(userId)
           && isValidId(userId) && isValidId(tripId)
           && isValidTrip(incoming(), userId)
           && incoming().ownerId == existing().ownerId
@@ -299,25 +365,28 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && parentUserExists(userId)
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'userId', 'vehicleId', 'dateMillis', 'dateString', 'place',
-            'rent', 'gratuity', 'maintenanceCost', 'kmDriven', 'description',
-            'passengerName', 'passengerPhone', 'income', 'profit', 'updatedAt'
-          ]);
-        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(tripId) && parentUserExists(userId);
+          && (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'userId', 'vehicleId', 'dateMillis', 'dateString', 'place',
+              'rent', 'gratuity', 'maintenanceCost', 'kmDriven', 'description',
+              'passengerName', 'passengerPhone', 'income', 'profit', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwnerOrAdmin(userId) && isValidId(userId) && isValidId(tripId) && parentUserExists(userId);
       }
 
       // Subcollection: /users/{userId}/bookings/{bookingId}
       match /bookings/{bookingId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(bookingId) && parentUserExists(userId);
-        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId)
+        allow get: if isOwnerOrAdmin(userId) && isValidId(userId) && isValidId(bookingId) && parentUserExists(userId);
+        allow list: if isAdmin() || (isVerifiedOwner(userId) && existing().ownerId == request.auth.uid);
+        allow create: if isOwnerOrAdmin(userId)
           && isValidId(userId) && isValidId(bookingId)
           && isValidBooking(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && parentUserExists(userId);
-        allow update: if isVerifiedOwner(userId)
+        allow update: if isOwnerOrAdmin(userId)
           && isValidId(userId) && isValidId(bookingId)
           && isValidBooking(incoming(), userId)
           && incoming().ownerId == existing().ownerId
@@ -325,92 +394,164 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().createdAtMillis == existing().createdAtMillis
           && incoming().updatedAt == request.time
-          && existing().status != 'COMPLETED'
-          && existing().status != 'CANCELLED'
           && parentUserExists(userId)
           && (
-            // Action 1: Update booking status
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
-            // Action 2: Edit booking details before terminal completion
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'passengerName', 'passengerPhone', 'pickupLocation', 'dropLocation',
-              'tripDateMillis', 'tripDateString', 'tripTimeString', 'totalFare',
-              'advancePaid', 'dueFare', 'notes', 'updatedAt'
-            ])
+            isAdmin() || (
+              existing().status != 'COMPLETED'
+              && existing().status != 'CANCELLED'
+              && (
+                // Action 1: Update booking status
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                // Action 2: Edit booking details before terminal completion
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'passengerName', 'passengerPhone', 'pickupLocation', 'dropLocation',
+                  'tripDateMillis', 'tripDateString', 'tripTimeString', 'totalFare',
+                  'advancePaid', 'dueFare', 'notes', 'updatedAt'
+                ])
+              )
+            )
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(bookingId) && parentUserExists(userId);
+        allow delete: if isOwnerOrAdmin(userId) && isValidId(userId) && isValidId(bookingId) && parentUserExists(userId);
       }
 
       // Subcollection: /users/{userId}/vehicleDocuments/{docId}
       match /vehicleDocuments/{docId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(userId) && docId == 'current' && parentUserExists(userId);
-        allow list: if false;
-        allow create: if isVerifiedOwner(userId)
+        allow get: if isOwnerOrAdmin(userId) && isValidId(userId) && docId == 'current' && parentUserExists(userId);
+        allow list: if isAdmin();
+        allow create: if isOwnerOrAdmin(userId)
           && isValidId(userId) && docId == 'current'
           && isValidVehicleDocuments(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && parentUserExists(userId);
-        allow update: if isVerifiedOwner(userId)
+        allow update: if isOwnerOrAdmin(userId)
           && isValidId(userId) && docId == 'current'
           && isValidVehicleDocuments(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'taxTokenExpiryMillis', 'taxTokenNumber',
+              'fitnessExpiryMillis', 'fitnessNumber',
+              'routePermitExpiryMillis', 'routePermitNumber',
+              'insuranceExpiryMillis', 'insuranceNumber',
+              'drivingLicenseExpiryMillis', 'drivingLicenseNumber',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isAdmin() && isValidId(userId) && docId == 'current' && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/mobilServices/{serviceId}
+      match /mobilServices/{serviceId} {
+        allow get: if isOwnerOrAdmin(userId) && isValidId(userId) && serviceId == 'current' && parentUserExists(userId);
+        allow list: if isAdmin();
+        allow create: if isOwnerOrAdmin(userId)
+          && isValidId(userId) && serviceId == 'current'
+          && isValidMobilService(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwnerOrAdmin(userId)
+          && isValidId(userId) && serviceId == 'current'
+          && isValidMobilService(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            isAdmin() || (
+              // Action 1: Increment or update odometer reading
+              incoming().diff(existing()).affectedKeys().hasOnly(['currentOdometerKm', 'updatedAt']) ||
+              // Action 2: Log full Mobil change or parts service inspection
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'currentOdometerKm', 'lastMobilChangeKm', 'mobilChangeIntervalKm',
+                'lastMobilChangeDateMillis', 'mobilBrandGrade', 'lastBrakeCheckKm',
+                'lastAirFilterKm', 'lastGearOilKm', 'generalNotes', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(userId) && serviceId == 'current' && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/paymentRequests/{requestId}
+      match /paymentRequests/{requestId} {
+        allow get: if isOwnerOrAdmin(userId) && isValidId(userId) && isValidId(requestId) && parentUserExists(userId);
+        allow list: if isAdmin() || (isVerifiedOwner(userId) && existing().ownerId == request.auth.uid);
+        allow create: if isOwnerOrAdmin(userId)
+          && isValidId(userId) && isValidId(requestId)
+          && isValidPaymentRequest(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            isAdmin() || (
+              incoming().status == 'PENDING'
+              && !('adminNote' in incoming())
+              && !('reviewedByEmail' in incoming())
+              && !('reviewedAtMillis' in incoming())
+            )
+          );
+        allow update: if isAdmin()
+          && isValidId(userId) && isValidId(requestId)
+          && isValidPaymentRequest(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && parentUserExists(userId)
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'taxTokenExpiryMillis', 'taxTokenNumber',
-            'fitnessExpiryMillis', 'fitnessNumber',
-            'routePermitExpiryMillis', 'routePermitNumber',
-            'insuranceExpiryMillis', 'insuranceNumber',
-            'drivingLicenseExpiryMillis', 'drivingLicenseNumber',
-            'updatedAt'
+            'status', 'adminNote', 'reviewedByEmail', 'reviewedAtMillis',
+            'planName', 'trxId', 'updatedAt'
           ]);
-        allow delete: if false;
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(requestId) && parentUserExists(userId);
       }
 
-      // Subcollection: /users/{userId}/mobilServices/{serviceId}
-      match /mobilServices/{serviceId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(userId) && serviceId == 'current' && parentUserExists(userId);
-        allow list: if false;
-        allow create: if isVerifiedOwner(userId)
-          && isValidId(userId) && serviceId == 'current'
-          && isValidMobilService(incoming(), userId)
+      // Subcollection: /users/{userId}/adminMessages/{messageId}
+      match /adminMessages/{messageId} {
+        allow get: if isOwnerOrAdmin(userId) && isValidId(userId) && isValidId(messageId) && parentUserExists(userId);
+        allow list: if isAdmin() || (isVerifiedOwner(userId) && existing().ownerId == request.auth.uid);
+        allow create: if isOwnerOrAdmin(userId)
+          && isValidId(userId) && isValidId(messageId)
+          && isValidAdminMessage(incoming(), userId)
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && parentUserExists(userId);
-        allow update: if isVerifiedOwner(userId)
-          && isValidId(userId) && serviceId == 'current'
-          && isValidMobilService(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && parentUserExists(userId)
           && (
-            // Action 1: Increment or update odometer reading
-            incoming().diff(existing()).affectedKeys().hasOnly(['currentOdometerKm', 'updatedAt']) ||
-            // Action 2: Log full Mobil change or parts service inspection
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'currentOdometerKm', 'lastMobilChangeKm', 'mobilChangeIntervalKm',
-              'lastMobilChangeDateMillis', 'mobilBrandGrade', 'lastBrakeCheckKm',
-              'lastAirFilterKm', 'lastGearOilKm', 'generalNotes', 'updatedAt'
-            ])
+            (isAdmin() && incoming().senderRole == 'ADMIN') ||
+            (
+              isVerifiedOwner(userId)
+              && incoming().senderRole == 'USER'
+              && incoming().isReadByUser == true
+              && incoming().isReadByAdmin == false
+            )
           );
-        allow delete: if false;
-      }
-
-      // Subcollection: /users/{userId}/paymentRequests/{requestId}
-      match /paymentRequests/{requestId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(requestId) && parentUserExists(userId);
-        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId)
-          && isValidId(userId) && isValidId(requestId)
-          && isValidPaymentRequest(incoming(), userId)
-          && incoming().createdAt == request.time
+        allow update: if isOwnerOrAdmin(userId)
+          && isValidId(userId) && isValidId(messageId)
+          && isValidAdminMessage(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().senderRole == existing().senderRole
+          && incoming().createdAt == existing().createdAt
+          && incoming().createdAtMillis == existing().createdAtMillis
           && incoming().updatedAt == request.time
-          && parentUserExists(userId);
-        allow update: if false;
-        allow delete: if false;
+          && parentUserExists(userId)
+          && (
+            (
+              isAdmin() &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'subject', 'body', 'isReadByAdmin', 'isReadByUser', 'updatedAt'
+              ])
+            ) ||
+            (
+              isVerifiedOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'isReadByUser', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(messageId) && parentUserExists(userId);
       }
     }
   }

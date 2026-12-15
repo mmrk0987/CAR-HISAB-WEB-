@@ -469,7 +469,7 @@
     },
     "PaymentRequest": {
       "title": "PaymentRequest",
-      "description": "Manual payment TrxID verification request submitted by the driver.",
+      "description": "Manual payment TrxID verification request submitted by the driver and reviewed by Admin.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -498,7 +498,18 @@
         },
         "status": {
           "type": "string",
-          "enum": ["PENDING"]
+          "enum": ["PENDING", "APPROVED", "REJECTED"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reviewedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "reviewedAtMillis": {
+          "type": "number"
         },
         "createdAt": {
           "type": "string",
@@ -519,6 +530,71 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AdminMessage": {
+      "title": "AdminMessage",
+      "description": "Direct or broadcast message sent by Admin Authority to a driver's Dashboard, plus driver replies.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["ADMIN", "USER"]
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "senderEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "isReadByUser": {
+          "type": "boolean"
+        },
+        "isReadByAdmin": {
+          "type": "boolean"
+        },
+        "createdAtMillis": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "senderRole",
+        "senderName",
+        "senderEmail",
+        "subject",
+        "body",
+        "isReadByUser",
+        "isReadByAdmin",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -528,11 +604,11 @@
     },
     "/users/{userId}/trips/{tripId}": {
       "schema": { "$ref": "#/entities/Trip" },
-      "description": "Trips recorded by the driver."
+      "description": "Trips recorded by the driver or managed by Admin."
     },
     "/users/{userId}/bookings/{bookingId}": {
       "schema": { "$ref": "#/entities/Booking" },
-      "description": "Advance bookings recorded by the driver."
+      "description": "Advance bookings recorded by the driver or managed by Admin."
     },
     "/users/{userId}/vehicleDocuments/{docId}": {
       "schema": { "$ref": "#/entities/VehicleDocuments" },
@@ -544,7 +620,11 @@
     },
     "/users/{userId}/paymentRequests/{requestId}": {
       "schema": { "$ref": "#/entities/PaymentRequest" },
-      "description": "Immutable TrxID verification submissions from the driver."
+      "description": "TrxID verification submissions reviewed by Admin."
+    },
+    "/users/{userId}/adminMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/AdminMessage" },
+      "description": "Bidirectional Admin Authority messages and driver replies."
     }
   }
 }

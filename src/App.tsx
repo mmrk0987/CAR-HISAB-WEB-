@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useCarHisabStore } from './hooks/useCarHisabStore';
 import { BottomNav } from './components/BottomNav';
 import { SplashScreen } from './screens/SplashScreen';
@@ -7,6 +7,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { ProfileSetupScreen } from './screens/ProfileSetupScreen';
 import { NidVerifyScreen } from './screens/NidVerifyScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
+import { LiveTrafficScreen } from './screens/LiveTrafficScreen';
 import { AddTripScreen } from './screens/AddTripScreen';
 import { AllTripsScreen } from './screens/AllTripsScreen';
 import { BookingsScreen } from './screens/BookingsScreen';
@@ -14,9 +15,18 @@ import { VehicleDocumentsScreen } from './screens/VehicleDocumentsScreen';
 import { SubscriptionScreen } from './screens/SubscriptionScreen';
 import { ThemeSettingsScreen } from './screens/ThemeSettingsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { AdminPanelScreen } from './screens/AdminPanelScreen';
+import { OfflineIndicator } from './components/PWAInstallButton';
 
 export function App() {
   const store = useCarHisabStore();
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const handleQuota = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
+  }, []);
 
   const handleSplashFinished = useCallback(() => {
     if (store.userProfile.isLoggedIn) {
@@ -30,12 +40,31 @@ export function App() {
 
   const showBottomNav =
     store.currentScreen === 'DASHBOARD' ||
+    store.currentScreen === 'LIVE_TRAFFIC' ||
     store.currentScreen === 'ADD_TRIP' ||
     store.currentScreen === 'ALL_TRIPS' ||
-    store.currentScreen === 'SETTINGS';
+    store.currentScreen === 'SETTINGS' ||
+    (store.currentScreen === 'ADMIN_PANEL' && store.isAdminUser);
 
   return (
     <div className="min-h-screen bg-white text-black transition-colors dark:bg-black dark:text-white">
+      {mapsQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
+
       {store.currentScreen === 'SPLASH' && (
         <SplashScreen language={store.language} onFinished={handleSplashFinished} />
       )}
@@ -112,10 +141,12 @@ export function App() {
           allTrips={store.allTrips}
           selectedMonthOffset={store.selectedMonthOffset}
           monthlySummary={store.monthlySummary}
+          driveModeActive={store.driveModeActive}
           onChangeMonthOffset={store.changeMonthOffset}
           onSelectMonthYear={store.selectMonthYear}
           onResetToCurrentMonth={store.resetToCurrentMonth}
           onAddTripClick={() => store.navigateTo('ADD_TRIP')}
+          onOpenLiveTraffic={() => store.navigateTo('LIVE_TRAFFIC')}
           onOpenSettings={() => store.navigateTo('SETTINGS')}
           onOpenBookings={() => store.navigateTo('BOOKINGS')}
           onOpenVehicleDocs={() => store.navigateTo('DOCUMENTS_SERVICES')}
@@ -136,6 +167,27 @@ export function App() {
             );
             store.showToast(store.language === 'BANGLA' ? 'প্রোফাইল আপডেট হয়েছে' : 'Profile updated');
           }}
+          isAdminUser={store.isAdminUser}
+          isCloudSynced={Boolean(store.firebaseUser && store.firebaseUser.emailVerified)}
+          adminMessages={store.adminMessages}
+          unreadAdminMessagesCount={store.unreadAdminMessagesCount}
+          onMarkAdminMessagesRead={store.markAdminMessagesRead}
+          onReplyToAdmin={store.replyToAdminMessage}
+          onOpenAdminPanel={() => store.navigateTo('ADMIN_PANEL')}
+        />
+      )}
+
+      {store.currentScreen === 'LIVE_TRAFFIC' && (
+        <LiveTrafficScreen
+          language={store.language}
+          isDark={store.isDark}
+          bookings={store.allBookings}
+          driveModeActive={store.driveModeActive}
+          onToggleDriveMode={store.setDriveModeActive}
+          preferences={store.driveTrafficPrefs}
+          onUpdatePreferences={store.updateDriveTrafficPrefs}
+          onToast={store.showToast}
+          onBack={() => store.navigateTo('DASHBOARD')}
         />
       )}
 
@@ -281,6 +333,8 @@ export function App() {
           onOpenLanguageSettings={() => store.navigateTo('LANGUAGE_SETTINGS')}
           cloudUserEmail={store.firebaseUser?.email ?? null}
           isCloudSyncing={store.isCloudSyncing}
+          isAdminUser={store.isAdminUser}
+          onOpenAdminPanel={() => store.navigateTo('ADMIN_PANEL')}
           onSyncToCloud={() => {
             void store.syncNowToCloud();
           }}
@@ -289,10 +343,21 @@ export function App() {
         />
       )}
 
+      {store.currentScreen === 'ADMIN_PANEL' && store.isAdminUser && (
+        <AdminPanelScreen
+          language={store.language}
+          adminEmail={store.firebaseUser?.email ?? ''}
+          onBack={() => store.navigateTo('DASHBOARD')}
+          onToast={store.showToast}
+        />
+      )}
+
       {showBottomNav && (
         <BottomNav
           currentScreen={store.currentScreen}
           language={store.language}
+          driveModeActive={store.driveModeActive}
+          isAdminUser={store.isAdminUser}
           onNavigate={store.navigateTo}
         />
       )}
@@ -302,6 +367,8 @@ export function App() {
           {store.toastMessage}
         </div>
       )}
+
+      <OfflineIndicator language={store.language} />
     </div>
   );
 }
