@@ -205,14 +205,16 @@ function mapDocsDoc(data: DocumentData): VehicleDocuments {
   return {
     taxTokenExpiryMillis: Number(data.taxTokenExpiryMillis) || 0,
     taxTokenNumber: String(data.taxTokenNumber || ''),
+    taxTokenPhotoUri: String(data.taxTokenPhotoUri || ''),
     fitnessExpiryMillis: Number(data.fitnessExpiryMillis) || 0,
     fitnessNumber: String(data.fitnessNumber || ''),
-    routePermitExpiryMillis: Number(data.routePermitExpiryMillis) || 0,
-    routePermitNumber: String(data.routePermitNumber || ''),
+    fitnessPhotoUri: String(data.fitnessPhotoUri || ''),
     insuranceExpiryMillis: Number(data.insuranceExpiryMillis) || 0,
     insuranceNumber: String(data.insuranceNumber || ''),
+    insurancePhotoUri: String(data.insurancePhotoUri || ''),
     drivingLicenseExpiryMillis: Number(data.drivingLicenseExpiryMillis) || 0,
     drivingLicenseNumber: String(data.drivingLicenseNumber || ''),
+    drivingLicensePhotoUri: String(data.drivingLicensePhotoUri || ''),
   };
 }
 
@@ -758,14 +760,16 @@ export const adminFirestore = {
         await updateDoc(ref, {
           taxTokenExpiryMillis: payload.taxTokenExpiryMillis,
           taxTokenNumber: payload.taxTokenNumber,
+          taxTokenPhotoUri: payload.taxTokenPhotoUri,
           fitnessExpiryMillis: payload.fitnessExpiryMillis,
           fitnessNumber: payload.fitnessNumber,
-          routePermitExpiryMillis: payload.routePermitExpiryMillis,
-          routePermitNumber: payload.routePermitNumber,
+          fitnessPhotoUri: payload.fitnessPhotoUri,
           insuranceExpiryMillis: payload.insuranceExpiryMillis,
           insuranceNumber: payload.insuranceNumber,
+          insurancePhotoUri: payload.insurancePhotoUri,
           drivingLicenseExpiryMillis: payload.drivingLicenseExpiryMillis,
           drivingLicenseNumber: payload.drivingLicenseNumber,
+          drivingLicensePhotoUri: payload.drivingLicensePhotoUri,
           updatedAt: serverTimestamp(),
         });
       }
@@ -1355,14 +1359,16 @@ export const adminFirestore = {
             b.update(docsRef, {
               taxTokenExpiryMillis: docsPayload.taxTokenExpiryMillis,
               taxTokenNumber: docsPayload.taxTokenNumber,
+              taxTokenPhotoUri: docsPayload.taxTokenPhotoUri,
               fitnessExpiryMillis: docsPayload.fitnessExpiryMillis,
               fitnessNumber: docsPayload.fitnessNumber,
-              routePermitExpiryMillis: docsPayload.routePermitExpiryMillis,
-              routePermitNumber: docsPayload.routePermitNumber,
+              fitnessPhotoUri: docsPayload.fitnessPhotoUri,
               insuranceExpiryMillis: docsPayload.insuranceExpiryMillis,
               insuranceNumber: docsPayload.insuranceNumber,
+              insurancePhotoUri: docsPayload.insurancePhotoUri,
               drivingLicenseExpiryMillis: docsPayload.drivingLicenseExpiryMillis,
               drivingLicenseNumber: docsPayload.drivingLicenseNumber,
+              drivingLicensePhotoUri: docsPayload.drivingLicensePhotoUri,
               updatedAt: serverTimestamp(),
             }),
           );

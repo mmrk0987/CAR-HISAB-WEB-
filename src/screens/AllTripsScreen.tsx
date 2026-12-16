@@ -227,7 +227,7 @@ export function AllTripsScreen({
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}
             placeholder={
-              isBn ? 'তারিখ (০৫ মে), মাস বা গন্তব্য খুঁজুন...' : 'Search by date, month, or destination...'
+              isBn ? 'তারিখ, মাস বা গন্তব্য খুঁজুন...' : 'Search by date, month, or destination...'
             }
             className="w-full rounded-xl border border-x-border-strong bg-x-surface py-2.5 pl-10 pr-10 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
           />

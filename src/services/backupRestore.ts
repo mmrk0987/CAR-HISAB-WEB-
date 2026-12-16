@@ -299,14 +299,16 @@ export function hydrateVehicleDocuments(raw: unknown): VehicleDocuments {
   return {
     taxTokenExpiryMillis: Math.max(0, readNum(src.taxTokenExpiryMillis, 0)),
     taxTokenNumber: readStr(src.taxTokenNumber, ''),
+    taxTokenPhotoUri: readStr(src.taxTokenPhotoUri, ''),
     fitnessExpiryMillis: Math.max(0, readNum(src.fitnessExpiryMillis, 0)),
     fitnessNumber: readStr(src.fitnessNumber, ''),
-    routePermitExpiryMillis: Math.max(0, readNum(src.routePermitExpiryMillis, 0)),
-    routePermitNumber: readStr(src.routePermitNumber, ''),
+    fitnessPhotoUri: readStr(src.fitnessPhotoUri, ''),
     insuranceExpiryMillis: Math.max(0, readNum(src.insuranceExpiryMillis, 0)),
     insuranceNumber: readStr(src.insuranceNumber, ''),
+    insurancePhotoUri: readStr(src.insurancePhotoUri, ''),
     drivingLicenseExpiryMillis: Math.max(0, readNum(src.drivingLicenseExpiryMillis, 0)),
     drivingLicenseNumber: readStr(src.drivingLicenseNumber, ''),
+    drivingLicensePhotoUri: readStr(src.drivingLicensePhotoUri, ''),
   };
 }
 

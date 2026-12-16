@@ -165,7 +165,7 @@ export function SubscriptionScreen({
               key={pkg.title}
               className={`flex items-center justify-between gap-3 rounded-2xl border p-4 ${
                 pkg.featured
-                  ? 'border-2 border-x-accent-border bg-x-accent-soft'
+                  ? 'border border-x-accent-border bg-x-accent-soft'
                   : 'border-x-border bg-x-surface'
               }`}
             >

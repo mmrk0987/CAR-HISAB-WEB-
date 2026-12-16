@@ -61,14 +61,16 @@ type UserInspectorTab = 'PROFILE' | 'TRIPS' | 'BOOKINGS' | 'DOCS_MOBIL' | 'PAYME
 const EMPTY_DOCS: VehicleDocuments = {
   taxTokenExpiryMillis: 0,
   taxTokenNumber: '',
+  taxTokenPhotoUri: '',
   fitnessExpiryMillis: 0,
   fitnessNumber: '',
-  routePermitExpiryMillis: 0,
-  routePermitNumber: '',
+  fitnessPhotoUri: '',
   insuranceExpiryMillis: 0,
   insuranceNumber: '',
+  insurancePhotoUri: '',
   drivingLicenseExpiryMillis: 0,
   drivingLicenseNumber: '',
+  drivingLicensePhotoUri: '',
 };
 
 const EMPTY_MOBIL: MobilServiceInfo = {
@@ -117,7 +119,7 @@ function formatYearMonthLabel(ym: string, isBn: boolean): string {
   const date = new Date(y, m - 1, 1);
   try {
     return date.toLocaleDateString(isBn ? 'bn-BD' : 'en-US', {
-      month: 'short',
+      month: 'long',
       year: 'numeric',
     });
   } catch {
@@ -2050,7 +2052,6 @@ export function AdminPanelScreen({
                               [
                                 ['taxTokenNumber', 'taxTokenExpiryMillis', 'Tax Token'],
                                 ['fitnessNumber', 'fitnessExpiryMillis', 'Fitness Certificate'],
-                                ['routePermitNumber', 'routePermitExpiryMillis', 'Route Permit'],
                                 ['insuranceNumber', 'insuranceExpiryMillis', 'Insurance'],
                                 ['drivingLicenseNumber', 'drivingLicenseExpiryMillis', 'Driving License'],
                               ] as const

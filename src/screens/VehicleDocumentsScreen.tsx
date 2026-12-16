@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Calendar,
+  Camera,
   CheckCircle2,
   Droplets,
   Edit3,
@@ -15,6 +16,82 @@ import type { AppLanguage, MobilServiceInfo, VehicleDocuments } from '../types/c
 import { AppStrings, formatDateDdMmmYyyy } from '../i18n/appStrings';
 import { parseDateStringToMillis } from '../hooks/useCarHisabStore';
 
+function normalizeBengaliDigits(value: string): string {
+  const digits: Record<string, string> = {
+    '০': '0',
+    '১': '1',
+    '২': '2',
+    '৩': '3',
+    '৪': '4',
+    '৫': '5',
+    '৬': '6',
+    '৭': '7',
+    '৮': '8',
+    '৯': '9',
+  };
+  return value.replace(/[০-৯]/g, (digit) => digits[digit] || digit);
+}
+
+function extractDocumentExpiry(text: string): string {
+  const normalized = normalizeBengaliDigits(text);
+  const matches = normalized.match(/(?:\b\d{1,2}(?:\/|-|\.)\d{1,2}(?:\/|-|\.)\d{2,4}\b|\b\d{4}(?:\/|-|\.)\d{1,2}(?:\/|-|\.)\d{1,2}\b)/g) || [];
+  for (const match of matches.reverse()) {
+    const parts = match.replace(/\./g, '/').replace(/-/g, '/').split('/').map((part) => Number(part));
+    if (parts.length !== 3) continue;
+    let year: number;
+    let month: number;
+    let day: number;
+    if (parts[0] > 31) {
+      [year, month, day] = parts;
+    } else {
+      [day, month, year] = parts;
+      if (year < 100) year += 2000;
+    }
+    if (year >= 2000 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return '';
+}
+
+function extractDocumentNumber(text: string): string {
+  const normalized = normalizeBengaliDigits(text);
+  const lines = normalized.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  for (const line of lines) {
+    if (!/(নম্বর|নং|number|no[.:])/i.test(line)) continue;
+    const candidate = line
+      .replace(/.*?(?:নম্বর|নং|number|no[.:])/i, '')
+      .replace(/[^A-Za-z0-9-]/g, '')
+      .trim();
+    if (candidate.length >= 4) return candidate;
+  }
+  return '';
+}
+
+async function compressDocumentImage(file: File): Promise<string> {
+  const source = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Unable to read image'));
+      image.src = String(reader.result);
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+  const maxDimension = 1600;
+  const scale = Math.min(1, maxDimension / Math.max(source.width, source.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Image processing is unavailable');
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.82);
+}
+
 interface VehicleDocumentsScreenProps {
   language: AppLanguage;
   documents: VehicleDocuments;
@@ -26,7 +103,7 @@ interface VehicleDocumentsScreenProps {
   onBack: () => void;
 }
 
-type DocKey = 'TAX' | 'FITNESS' | 'ROUTE' | 'INSURANCE' | 'LICENSE';
+type DocKey = 'TAX' | 'FITNESS' | 'INSURANCE' | 'LICENSE';
 
 export function VehicleDocumentsScreen({
   language,
@@ -44,6 +121,8 @@ export function VehicleDocumentsScreen({
   const [editingDoc, setEditingDoc] = useState<DocKey | null>(null);
   const [docNumberInput, setDocNumberInput] = useState('');
   const [docDateInput, setDocDateInput] = useState('');
+  const [docPhotoUri, setDocPhotoUri] = useState('');
+  const [isScanningDoc, setIsScanningDoc] = useState(false);
 
   const [showMobilModal, setShowMobilModal] = useState(false);
   const [mobilKmInput, setMobilKmInput] = useState('');
@@ -75,12 +154,6 @@ export function VehicleDocumentsScreen({
       expiry: documents.fitnessExpiryMillis,
     },
     {
-      key: 'ROUTE',
-      title: AppStrings.routePermit(language),
-      num: documents.routePermitNumber,
-      expiry: documents.routePermitExpiryMillis,
-    },
-    {
       key: 'INSURANCE',
       title: AppStrings.insurancePolicy(language),
       num: documents.insuranceNumber,
@@ -97,12 +170,45 @@ export function VehicleDocumentsScreen({
   const openEditDoc = (key: DocKey, currentNum: string, currentExpiry: number) => {
     setEditingDoc(key);
     setDocNumberInput(currentNum);
+    setDocPhotoUri(
+      key === 'TAX'
+        ? documents.taxTokenPhotoUri || ''
+        : key === 'FITNESS'
+          ? documents.fitnessPhotoUri || ''
+          : key === 'INSURANCE'
+            ? documents.insurancePhotoUri || ''
+            : documents.drivingLicensePhotoUri || '',
+    );
+    setIsScanningDoc(false);
     const d = new Date(currentExpiry > 0 ? currentExpiry : now);
     setDocDateInput(
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
         d.getDate(),
       ).padStart(2, '0')}`,
     );
+  };
+
+  const handleDocumentPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setIsScanningDoc(true);
+    try {
+      const photoUri = await compressDocumentImage(file);
+      setDocPhotoUri(photoUri);
+
+      const { createWorker } = await import('tesseract.js');
+      const worker = await createWorker('eng');
+      const { data } = await worker.recognize(photoUri);
+      await worker.terminate();
+
+      const detectedNumber = extractDocumentNumber(data.text);
+      const detectedExpiry = extractDocumentExpiry(data.text);
+      if (detectedNumber) setDocNumberInput(detectedNumber);
+      if (detectedExpiry) setDocDateInput(detectedExpiry);
+    } catch {
+      // The photo remains saved even if OCR is unavailable or cannot read it.
+    } finally {
+      setIsScanningDoc(false);
+    }
   };
 
   const saveEditDoc = () => {
@@ -113,18 +219,19 @@ export function VehicleDocumentsScreen({
     if (editingDoc === 'TAX') {
       updated.taxTokenNumber = num;
       updated.taxTokenExpiryMillis = ms;
+      updated.taxTokenPhotoUri = docPhotoUri;
     } else if (editingDoc === 'FITNESS') {
       updated.fitnessNumber = num;
       updated.fitnessExpiryMillis = ms;
-    } else if (editingDoc === 'ROUTE') {
-      updated.routePermitNumber = num;
-      updated.routePermitExpiryMillis = ms;
+      updated.fitnessPhotoUri = docPhotoUri;
     } else if (editingDoc === 'INSURANCE') {
       updated.insuranceNumber = num;
       updated.insuranceExpiryMillis = ms;
+      updated.insurancePhotoUri = docPhotoUri;
     } else if (editingDoc === 'LICENSE') {
       updated.drivingLicenseNumber = num;
       updated.drivingLicenseExpiryMillis = ms;
+      updated.drivingLicensePhotoUri = docPhotoUri;
     }
     onUpdateDocuments(updated);
     setEditingDoc(null);
@@ -406,6 +513,34 @@ export function VehicleDocumentsScreen({
               </button>
             </div>
             <div className="mt-4 space-y-3">
+              <div className="space-y-2">
+                {docPhotoUri && (
+                  <img
+                    src={docPhotoUri}
+                    alt={isBn ? 'ডকুমেন্টের ছবি' : 'Document photo'}
+                    className="h-32 w-full rounded-xl border border-x-border object-cover"
+                  />
+                )}
+                <label className="flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs font-bold text-x-text transition hover:border-x-accent-border">
+                  <Camera className="h-4 w-4 text-x-accent-fg" />
+                  <span>
+                    {isScanningDoc
+                      ? isBn
+                        ? 'ছবি পড়া হচ্ছে...'
+                        : 'Scanning document...'
+                      : isBn
+                        ? 'ক্যামেরা / ছবি যোগ করুন'
+                        : 'Capture or add photo'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(event) => void handleDocumentPhoto(event.target.files?.[0])}
+                  />
+                </label>
+              </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-x-text">
                   {isBn ? 'ডকুমেন্ট নম্বর' : 'Document Number'}

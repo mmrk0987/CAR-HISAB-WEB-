@@ -418,7 +418,6 @@ export const AppStrings = {
   mobilServiceTab: (lang: AppLanguage) => (lang === 'BANGLA' ? 'মবিল ও সার্ভিসিং' : 'Mobil & Service'),
   taxToken: (lang: AppLanguage) => (lang === 'BANGLA' ? 'ট্যাক্স টোকেন (Tax Token)' : 'Tax Token'),
   fitnessCertificate: (lang: AppLanguage) => (lang === 'BANGLA' ? 'ফিটনেস সনদ (Fitness)' : 'Fitness Certificate'),
-  routePermit: (lang: AppLanguage) => (lang === 'BANGLA' ? 'রুট পারমিট (Route Permit)' : 'Route Permit'),
   insurancePolicy: (lang: AppLanguage) => (lang === 'BANGLA' ? 'ইন্স্যুরেন্স (Insurance)' : 'Insurance'),
   drivingLicense: (lang: AppLanguage) => (lang === 'BANGLA' ? 'ড্রাইভিং লাইসেন্স (License)' : 'Driving License'),
   mobilStatus: (lang: AppLanguage) =>
@@ -452,7 +451,7 @@ export function formatTaka(amount: number): string {
 export function formatDateDdMmmYyyy(millis: number): string {
   const d = new Date(millis);
   const day = String(d.getDate()).padStart(2, '0');
-  const mon = ENGLISH_MONTHS_SHORT[d.getMonth()] || 'Jan';
+  const mon = ENGLISH_MONTHS[d.getMonth()] || 'January';
   const yr = d.getFullYear();
   return `${day} ${mon} ${yr}`;
 }
@@ -460,7 +459,7 @@ export function formatDateDdMmmYyyy(millis: number): string {
 export function formatDateTimeReadable(millis: number): string {
   const d = new Date(millis);
   const day = String(d.getDate()).padStart(2, '0');
-  const mon = ENGLISH_MONTHS_SHORT[d.getMonth()] || 'Jan';
+  const mon = ENGLISH_MONTHS[d.getMonth()] || 'January';
   const yr = d.getFullYear();
   let hours = d.getHours();
   const mins = String(d.getMinutes()).padStart(2, '0');
