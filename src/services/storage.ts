@@ -20,6 +20,8 @@ const KEYS = {
   BOOKINGS: 'car_hisab_bookings',
   LAST_BACKUP_TIME: 'car_hisab_last_backup_time',
   LOCAL_ACCOUNTS: 'car_hisab_local_accounts',
+  PENDING_AUTH_MIGRATIONS: 'car_hisab_pending_auth_migrations',
+  PENDING_EMAIL_VERIFICATION: 'car_hisab_pending_email_verification',
   DRIVE_TRAFFIC_PREFS: 'car_hisab_drive_traffic_prefs',
 };
 
@@ -34,6 +36,28 @@ const SCOPED_BASE_KEYS = [
 
 function scopedKey(baseKey: string, scope: string): string {
   return `${baseKey}::${scope}`;
+}
+
+export interface LocalAccountSnapshot {
+  profile: UserProfile;
+  documents: VehicleDocuments;
+  mobilService: MobilServiceInfo;
+  trips: TripEntity[];
+  bookings: BookingEntity[];
+  lastBackupTime: number;
+}
+
+export interface PendingAuthMigration {
+  uid: string;
+  email: string;
+  snapshot: LocalAccountSnapshot;
+  legacyLocalAccount: boolean;
+}
+
+interface LegacyLocalAccount {
+  password: string;
+  phone: string;
+  birthDate?: string;
 }
 
 export function createDefaultDriveTrafficPrefs(): DriveTrafficPreferences {
@@ -250,26 +274,111 @@ export const localStorageRepo = {
     localStorage.setItem(scopedKey(KEYS.LAST_BACKUP_TIME, target), String(ms));
   },
 
-  // Local account store (email -> { password, phone, birthDate }) for immediate web offline auth
-  getLocalAccount(email: string): { password: string; phone: string; birthDate?: string } | null {
-    const accounts = safeParse<Record<string, { password: string; phone: string; birthDate?: string }>>(
+  // Read only to migrate accounts created before Firebase Authentication was used.
+  getLocalAccount(email: string): LegacyLocalAccount | null {
+    const accounts = safeParse<Record<string, LegacyLocalAccount>>(
       localStorage.getItem(KEYS.LOCAL_ACCOUNTS),
       {},
     );
     return accounts[email.trim().toLowerCase()] || null;
   },
-  saveLocalAccount(email: string, password: string, phone: string, birthDate?: string) {
+
+  removeLocalAccount(email: string) {
     const clean = email.trim().toLowerCase();
-    const accounts = safeParse<Record<string, { password: string; phone: string; birthDate?: string }>>(
+    const accounts = safeParse<Record<string, LegacyLocalAccount>>(
       localStorage.getItem(KEYS.LOCAL_ACCOUNTS),
       {},
     );
-    accounts[clean] = {
-      password,
-      phone,
-      birthDate: birthDate ?? accounts[clean]?.birthDate ?? '',
-    };
+    delete accounts[clean];
     localStorage.setItem(KEYS.LOCAL_ACCOUNTS, JSON.stringify(accounts));
+  },
+
+  snapshotLegacyAccount(
+    email: string,
+    fallbackPhone = '',
+    fallbackBirthDate = '',
+  ): LocalAccountSnapshot {
+    const cleanEmail = email.trim().toLowerCase();
+    const sourceScope = this.getActiveScope();
+    const existingProfile = this.getProfile(sourceScope);
+    const profileMatchesAccount =
+      existingProfile.driverEmail.trim().toLowerCase() === cleanEmail ||
+      existingProfile.savedEmail.trim().toLowerCase() === cleanEmail;
+
+    if (profileMatchesAccount) {
+      return {
+        profile: existingProfile,
+        documents: this.getDocuments(sourceScope),
+        mobilService: this.getMobilService(sourceScope),
+        trips: this.getTrips(sourceScope),
+        bookings: this.getBookings(sourceScope),
+        lastBackupTime: this.getLastBackupTime(sourceScope),
+      };
+    }
+
+    return {
+      profile: {
+        ...createDefaultProfile(),
+        driverEmail: cleanEmail,
+        savedEmail: cleanEmail,
+        driverPhone: fallbackPhone,
+        birthDate: fallbackBirthDate,
+      },
+      documents: createDefaultDocuments(),
+      mobilService: createDefaultMobilService(),
+      trips: [],
+      bookings: [],
+      lastBackupTime: 0,
+    };
+  },
+
+  setScopeSnapshot(snapshot: LocalAccountSnapshot, scope: string) {
+    this.setProfile(snapshot.profile, scope);
+    this.setDocuments(snapshot.documents, scope);
+    this.setMobilService(snapshot.mobilService, scope);
+    this.setTrips(snapshot.trips, scope);
+    this.setBookings(snapshot.bookings, scope);
+    this.setLastBackupTime(snapshot.lastBackupTime, scope);
+  },
+
+  getPendingAuthMigration(uid: string): PendingAuthMigration | null {
+    const migrations = safeParse<Record<string, PendingAuthMigration>>(
+      localStorage.getItem(KEYS.PENDING_AUTH_MIGRATIONS),
+      {},
+    );
+    return migrations[uid] || null;
+  },
+
+  savePendingAuthMigration(migration: PendingAuthMigration) {
+    const migrations = safeParse<Record<string, PendingAuthMigration>>(
+      localStorage.getItem(KEYS.PENDING_AUTH_MIGRATIONS),
+      {},
+    );
+    migrations[migration.uid] = migration;
+    localStorage.setItem(KEYS.PENDING_AUTH_MIGRATIONS, JSON.stringify(migrations));
+    this.setScopeSnapshot(migration.snapshot, this.scopeForUid(migration.uid));
+  },
+
+  completePendingAuthMigration(uid: string) {
+    const migrations = safeParse<Record<string, PendingAuthMigration>>(
+      localStorage.getItem(KEYS.PENDING_AUTH_MIGRATIONS),
+      {},
+    );
+    const migration = migrations[uid];
+    if (!migration) return;
+    delete migrations[uid];
+    localStorage.setItem(KEYS.PENDING_AUTH_MIGRATIONS, JSON.stringify(migrations));
+    if (migration.legacyLocalAccount) this.removeLocalAccount(migration.email);
+  },
+
+  getPendingEmailVerification(): string | null {
+    return localStorage.getItem(KEYS.PENDING_EMAIL_VERIFICATION);
+  },
+  setPendingEmailVerification(email: string) {
+    localStorage.setItem(KEYS.PENDING_EMAIL_VERIFICATION, email.trim().toLowerCase());
+  },
+  clearPendingEmailVerification() {
+    localStorage.removeItem(KEYS.PENDING_EMAIL_VERIFICATION);
   },
 
   getDriveTrafficPrefs(): DriveTrafficPreferences {

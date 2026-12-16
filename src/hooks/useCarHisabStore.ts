@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  EmailAuthProvider,
+  createUserWithEmailAndPassword,
   getRedirectResult,
+  linkWithCredential,
   onAuthStateChanged,
+  reauthenticateWithPopup,
+  reload,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -19,6 +27,7 @@ import type {
   DriveTrafficPreferences,
   ExportFormat,
   GoogleAuthErrorState,
+  HydratedBackupPayload,
   MobilServiceInfo,
   MonthlySummaryData,
   TripEntity,
@@ -32,6 +41,7 @@ import {
   createDefaultMobilService,
   createDefaultProfile,
   localStorageRepo,
+  type LocalAccountSnapshot,
 } from '../services/storage';
 import { exportTripsToCsv, exportTripsToPdfPrint } from '../services/exportManager';
 import { auth, authPersistenceReady, googleProvider, isQuotaExceededMessage } from '../firebase';
@@ -40,10 +50,42 @@ import { adminFirestore, isVerifiedAdminUser } from '../services/adminFirestore'
 import { isValidCompressedAvatarDataUrl } from '../utils/avatarImage';
 import { computeTripFinancials } from '../utils/tripMath';
 import {
+  extractFirebaseErrorCode,
   formatGoogleAuthError,
+  formatEmailAuthError,
   isBenignGoogleAuthCancellation,
   isEmbeddedIframe,
 } from '../utils/googleAuthError';
+
+function buildLocalMigrationPayload(
+  uid: string,
+  snapshot: LocalAccountSnapshot,
+  language: AppLanguage,
+  themeMode: AppThemeMode,
+): HydratedBackupPayload {
+  return {
+    meta: {
+      app: 'CarHisab',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      targetUserId: uid,
+      counts: {
+        trips: snapshot.trips.length,
+        bookings: snapshot.bookings.length,
+        hasDocuments: true,
+        hasMobilService: true,
+      },
+    },
+    sourceKind: 'CLOUD_SNAPSHOT',
+    profile: snapshot.profile,
+    language,
+    themeMode,
+    trips: snapshot.trips,
+    bookings: snapshot.bookings,
+    documents: snapshot.documents,
+    mobilService: snapshot.mobilService,
+  };
+}
 
 export function parseDateStringToMillis(dateStr: string): number {
   const trimmed = dateStr.trim();
@@ -236,6 +278,11 @@ export function useCarHisabStore() {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
+  const [isEmailAuthBusy, setIsEmailAuthBusy] = useState(false);
+  const [pendingEmailVerification, setPendingEmailVerification] = useState<string | null>(() =>
+    localStorageRepo.getPendingEmailVerification(),
+  );
+  const [isLinkingPassword, setIsLinkingPassword] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState<GoogleAuthErrorState | null>(null);
   const [cloudSyncWarning, setCloudSyncWarning] = useState<string | null>(null);
   const [adminMessages, setAdminMessages] = useState<AdminMessageEntity[]>([]);
@@ -243,6 +290,7 @@ export function useCarHisabStore() {
   const hydratedUidRef = useRef<string | null>(null);
   const hydrationLockRef = useRef<{ uid: string; promise: Promise<boolean> } | null>(null);
   const googleSignInLockRef = useRef(false);
+  const emailAuthLockRef = useRef(false);
   const cloudAvatarRef = useRef<CloudAvatarState | null>(null);
   const cloudPhotoUrlRef = useRef<string | null>(null);
 
@@ -359,10 +407,15 @@ export function useCarHisabStore() {
 
       const fallbackCompleted = Boolean(localStorageRepo.getProfile(targetScope).isProfileCompleted);
       if (!user.emailVerified) {
+        const verificationEmail = user.email || '';
+        if (verificationEmail) {
+          localStorageRepo.setPendingEmailVerification(verificationEmail);
+          setPendingEmailVerification(verificationEmail);
+        }
         setCloudSyncWarning(
           language === 'BANGLA'
-            ? 'ক্লাউড সিঙ্কের জন্য যাচাইকৃত Google ইমেইল প্রয়োজন।'
-            : 'A verified Google email is required for Firestore cloud sync.',
+            ? 'ক্লাউডে সেভ করতে ইমেইল যাচাই করুন।'
+            : 'Verify your email before saving to Firestore.',
         );
         return fallbackCompleted;
       }
@@ -374,7 +427,51 @@ export function useCarHisabStore() {
       const promise = (async (): Promise<boolean> => {
         setIsCloudSyncing(true);
         try {
-          const bundle = await firestoreSync.loadUserCloudBundle(user.uid);
+          let bundle = await firestoreSync.loadUserCloudBundle(user.uid);
+          const pendingMigration = localStorageRepo.getPendingAuthMigration(user.uid);
+          if (pendingMigration && pendingMigration.email === (user.email || '').trim().toLowerCase()) {
+            await firestoreSync.ensureUserDocument(
+              user.uid,
+              pendingMigration.snapshot.profile,
+              localStorageRepo.getLanguage(),
+              localStorageRepo.getThemeMode(),
+            );
+            await adminFirestore.restoreUserFromBackup({
+              targetUid: user.uid,
+              payload: buildLocalMigrationPayload(
+                user.uid,
+                pendingMigration.snapshot,
+                localStorageRepo.getLanguage(),
+                localStorageRepo.getThemeMode(),
+              ),
+              mode: 'MERGE_SKIP',
+            });
+
+            if (bundle.existsInCloud && bundle.profile) {
+              const localProfile = pendingMigration.snapshot.profile;
+              const cloudProfile = bundle.profile;
+              const profileForBackfill: UserProfile = {
+                ...localProfile,
+                ...cloudProfile,
+                carName: cloudProfile.carName?.trim() || localProfile.carName,
+                carModel: cloudProfile.carModel?.trim() || localProfile.carModel,
+                carNumber: cloudProfile.carNumber?.trim() || localProfile.carNumber,
+                driverName: cloudProfile.driverName?.trim() || localProfile.driverName,
+                driverNameBangla:
+                  cloudProfile.driverNameBangla?.trim() || localProfile.driverNameBangla,
+                driverNameEnglish:
+                  cloudProfile.driverNameEnglish?.trim() || localProfile.driverNameEnglish,
+                birthDate: cloudProfile.birthDate?.trim() || localProfile.birthDate,
+                driverPhone: cloudProfile.driverPhone?.trim() || localProfile.driverPhone,
+                driverEmail: cloudProfile.driverEmail?.trim() || localProfile.driverEmail,
+              };
+              await firestoreSync.syncProfileDetails(user.uid, profileForBackfill);
+            }
+
+            bundle = await firestoreSync.loadUserCloudBundle(user.uid);
+            localStorageRepo.completePendingAuthMigration(user.uid);
+          }
+
           if (!bundle.existsInCloud) {
             // Always start a brand-new Gmail account completely empty; never copy trips/profile from other accounts
             const freshBase: UserProfile = {
@@ -414,6 +511,13 @@ export function useCarHisabStore() {
             setLastBackupTimeState(0);
             localStorageRepo.setLastBackupTime(0, targetScope);
             setCloudSyncWarning(null);
+            if (
+              localStorageRepo.getPendingEmailVerification() ===
+              (user.email || '').trim().toLowerCase()
+            ) {
+              localStorageRepo.clearPendingEmailVerification();
+              setPendingEmailVerification(null);
+            }
             hydratedUidRef.current = user.uid;
             setLiveCloudUid(user.uid);
             return false;
@@ -462,11 +566,17 @@ export function useCarHisabStore() {
 
             resolvedCompleted = Boolean(bundle.profile.isProfileCompleted ?? false);
             const defaults = createDefaultProfile();
+            const googleDisplayName = user.displayName?.trim() || '';
+            const googleEmail = user.email?.trim().toLowerCase() || '';
+            const needsIdentityBackfill =
+              (!bundle.profile.driverName?.trim() && googleDisplayName) ||
+              (!bundle.profile.driverEmail?.trim() && googleEmail);
             const merged: UserProfile = {
               ...defaults,
               ...bundle.profile,
-              driverEmail: user.email || bundle.profile?.driverEmail || defaults.driverEmail,
-              savedEmail: user.email || bundle.profile?.driverEmail || defaults.savedEmail,
+              driverName: bundle.profile.driverName?.trim() || googleDisplayName || defaults.driverName,
+              driverEmail: googleEmail || bundle.profile?.driverEmail || defaults.driverEmail,
+              savedEmail: googleEmail || bundle.profile?.driverEmail || defaults.savedEmail,
               rememberEmail: true,
               profileImageUri: nextUri,
               avatarSourceMode: nextMode,
@@ -474,6 +584,9 @@ export function useCarHisabStore() {
             };
             setUserProfileState(merged);
             localStorageRepo.setProfile(merged, targetScope);
+            if (needsIdentityBackfill) {
+              void firestoreSync.syncProfileDetails(user.uid, merged).catch(handleCloudAsyncError);
+            }
           }
 
           cloudAvatarRef.current = bundle.avatar;
@@ -506,6 +619,13 @@ export function useCarHisabStore() {
           localStorageRepo.setBookings(bundle.bookings, targetScope);
 
           setCloudSyncWarning(null);
+          if (
+            localStorageRepo.getPendingEmailVerification() ===
+            (user.email || '').trim().toLowerCase()
+          ) {
+            localStorageRepo.clearPendingEmailVerification();
+            setPendingEmailVerification(null);
+          }
           hydratedUidRef.current = user.uid;
           setLiveCloudUid(user.uid);
           return resolvedCompleted;
@@ -573,11 +693,16 @@ export function useCarHisabStore() {
         setGoogleAuthError(null);
         const completed = await hydrateOrSeedCloudUser(cred.user);
         if (cancelled) return;
+        const cloudReady = hydratedUidRef.current === cred.user.uid;
         const currentLang = localStorageRepo.getLanguage();
         showToast(
-          currentLang === 'BANGLA'
-            ? 'Google একাউন্ট ও ফায়ারবেস ক্লাউড সিঙ্ক যুক্ত হয়েছে!'
-            : 'Signed in with Google & Firebase Cloud Sync active!',
+          cloudReady
+            ? currentLang === 'BANGLA'
+              ? 'Google একাউন্ট ও ফায়ারবেস ক্লাউড সিঙ্ক যুক্ত হয়েছে!'
+              : 'Signed in with Google & Firebase Cloud Sync active!'
+            : currentLang === 'BANGLA'
+              ? 'Google লগইন সম্পন্ন হয়েছে, তবে ক্লাউড সিঙ্ক করা যায়নি। সেটিংস থেকে আবার চেষ্টা করুন।'
+              : 'Signed in with Google, but cloud sync failed. Retry from Settings.',
         );
         setCurrentScreen(completed ? 'DASHBOARD' : 'PROFILE_SETUP');
       })
@@ -845,7 +970,7 @@ export function useCarHisabStore() {
       phone: string,
       email: string,
       profilePhotoUri?: string | null,
-    ) => {
+    ): Promise<boolean> => {
       const next = {
         ...userProfile,
         carName,
@@ -862,10 +987,33 @@ export function useCarHisabStore() {
       setUserProfileState(next);
       localStorageRepo.setProfile(next);
       if (verifiedCloudUid) {
-        void firestoreSync.syncProfileDetails(verifiedCloudUid, next).catch(handleCloudAsyncError);
+        return (async () => {
+          try {
+            const alreadyExists = await firestoreSync.ensureUserDocument(
+              verifiedCloudUid,
+              next,
+              language,
+              themeMode,
+            );
+            if (alreadyExists) {
+              await firestoreSync.syncProfileDetails(verifiedCloudUid, next);
+            }
+            setCloudSyncWarning(null);
+            return true;
+          } catch (error) {
+            handleCloudAsyncError(error);
+            setCloudSyncWarning(
+              language === 'BANGLA'
+                ? 'প্রোফাইলটি এই ডিভাইসে সংরক্ষিত, কিন্তু ক্লাউডে সেভ হয়নি। সেটিংস থেকে আবার সিঙ্ক করুন।'
+                : 'Profile saved on this device, but not to the cloud. Retry cloud sync from Settings.',
+            );
+            return false;
+          }
+        })();
       }
+      return Promise.resolve(true);
     },
-    [handleCloudAsyncError, userProfile, verifiedCloudUid],
+    [handleCloudAsyncError, language, themeMode, userProfile, verifiedCloudUid],
   );
 
   const updateProfilePhoto = useCallback(
@@ -968,37 +1116,267 @@ export function useCarHisabStore() {
   );
 
   const loginSuccess = useCallback(
-    (email: string, remember: boolean, name?: string) => {
+    async (
+      email: string,
+      password: string,
+    ): Promise<string | null> => {
+      if (emailAuthLockRef.current) {
+        return language === 'BANGLA' ? 'অনুরোধটি চলছে, অপেক্ষা করুন।' : 'Please wait for the current request.';
+      }
+      emailAuthLockRef.current = true;
+      setIsEmailAuthBusy(true);
+      setCloudSyncWarning(null);
+
       const cleanEmail = email.trim().toLowerCase();
-      updateProfileState((prev) => ({
-        ...prev,
-        driverEmail: cleanEmail || prev.driverEmail,
-        savedEmail: remember ? cleanEmail : prev.savedEmail,
-        rememberEmail: remember,
-        driverName: name?.trim() || prev.driverName,
-        isLoggedIn: true,
-        isProfileCompleted: true,
-      }));
-      navigateTo('DASHBOARD');
+      let user: FirebaseUser;
+      try {
+        await authPersistenceReady;
+        try {
+          user = (await signInWithEmailAndPassword(auth, cleanEmail, password)).user;
+        } catch (signInError) {
+          const legacyAccount = localStorageRepo.getLocalAccount(cleanEmail);
+          const code = extractFirebaseErrorCode(signInError);
+          if (
+            !legacyAccount ||
+            legacyAccount.password !== password ||
+            (code !== 'auth/user-not-found' && code !== 'auth/invalid-credential')
+          ) {
+            return formatEmailAuthError(signInError, language);
+          }
+
+          const snapshot = localStorageRepo.snapshotLegacyAccount(
+            cleanEmail,
+            legacyAccount.phone,
+            legacyAccount.birthDate || '',
+          );
+          try {
+            user = (
+              await createUserWithEmailAndPassword(auth, cleanEmail, password)
+            ).user;
+          } catch (createError) {
+            return formatEmailAuthError(createError, language);
+          }
+          localStorageRepo.savePendingAuthMigration({
+            uid: user.uid,
+            email: cleanEmail,
+            snapshot,
+            legacyLocalAccount: true,
+          });
+        }
+
+        setFirebaseUser(user);
+        const legacyAccount = localStorageRepo.getLocalAccount(cleanEmail);
+        if (
+          legacyAccount?.password === password &&
+          !localStorageRepo.getPendingAuthMigration(user.uid)
+        ) {
+          localStorageRepo.savePendingAuthMigration({
+            uid: user.uid,
+            email: cleanEmail,
+            snapshot: localStorageRepo.snapshotLegacyAccount(
+              cleanEmail,
+              legacyAccount.phone,
+              legacyAccount.birthDate || '',
+            ),
+            legacyLocalAccount: true,
+          });
+        }
+
+        if (!user.emailVerified) {
+          localStorageRepo.setPendingEmailVerification(cleanEmail);
+          setPendingEmailVerification(cleanEmail);
+          try {
+            await sendEmailVerification(user);
+          } catch (error) {
+            return language === 'BANGLA'
+              ? `যাচাইকরণ ইমেইল পাঠানো যায়নি: ${formatEmailAuthError(error, language)}`
+              : `Could not send verification email: ${formatEmailAuthError(error, language)}`;
+          }
+          return null;
+        }
+
+        const completed = await hydrateOrSeedCloudUser(user);
+        localStorageRepo.clearPendingEmailVerification();
+        setPendingEmailVerification(null);
+        navigateTo(completed ? 'DASHBOARD' : 'PROFILE_SETUP');
+        return null;
+      } catch (error) {
+        return formatEmailAuthError(error, language);
+      } finally {
+        emailAuthLockRef.current = false;
+        setIsEmailAuthBusy(false);
+      }
     },
-    [navigateTo, updateProfileState],
+    [hydrateOrSeedCloudUser, language, navigateTo],
   );
 
-  const signUpSuccess = useCallback(
-    (email: string, phone: string) => {
+  const signUpWithEmail = useCallback(
+    async (
+      email: string,
+      password: string,
+      phone: string,
+      birthDate: string,
+    ): Promise<string | null> => {
+      if (emailAuthLockRef.current) {
+        return language === 'BANGLA' ? 'অনুরোধটি চলছে, অপেক্ষা করুন।' : 'Please wait for the current request.';
+      }
+      emailAuthLockRef.current = true;
+      setIsEmailAuthBusy(true);
+      setCloudSyncWarning(null);
+
       const cleanEmail = email.trim().toLowerCase();
-      updateProfileState((prev) => ({
-        ...prev,
-        driverEmail: cleanEmail,
-        savedEmail: cleanEmail,
-        rememberEmail: true,
-        driverPhone: phone,
-        isLoggedIn: true,
-        isProfileCompleted: false,
-      }));
-      navigateTo('PROFILE_SETUP');
+      try {
+        if (localStorageRepo.getLocalAccount(cleanEmail)) {
+          return language === 'BANGLA'
+            ? 'এই ইমেইলের পুরোনো অ্যাকাউন্ট আছে। ডেটা মাইগ্রেট করতে Sign In থেকে আগের পাসওয়ার্ড ব্যবহার করুন।'
+            : 'A legacy account already exists for this email. Use Sign In with its existing password to migrate it.';
+        }
+
+        await authPersistenceReady;
+        const credential = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        const user = credential.user;
+        const scope = localStorageRepo.scopeForUid(user.uid);
+        const profile: UserProfile = {
+          ...createDefaultProfile(),
+          driverName: '',
+          driverEmail: cleanEmail,
+          savedEmail: cleanEmail,
+          driverPhone: phone.trim(),
+          birthDate: birthDate.trim(),
+          userUniqueKey: `CH-${user.uid.slice(0, 6).toUpperCase()}`,
+          isLoggedIn: true,
+          isProfileCompleted: false,
+        };
+        const snapshot: LocalAccountSnapshot = {
+          profile,
+          documents: localStorageRepo.getDocuments(scope),
+          mobilService: localStorageRepo.getMobilService(scope),
+          trips: localStorageRepo.getTrips(scope),
+          bookings: localStorageRepo.getBookings(scope),
+          lastBackupTime: localStorageRepo.getLastBackupTime(scope),
+        };
+        setFirebaseUser(user);
+        localStorageRepo.savePendingAuthMigration({
+          uid: user.uid,
+          email: cleanEmail,
+          snapshot,
+          legacyLocalAccount: false,
+        });
+        localStorageRepo.setActiveScope(scope);
+        setUserProfileState(profile);
+        setVehicleDocumentsState(snapshot.documents);
+        setMobilServiceInfoState(snapshot.mobilService);
+        setAllTripsState(snapshot.trips);
+        setAllBookingsState(snapshot.bookings);
+        setLastBackupTimeState(snapshot.lastBackupTime);
+        localStorageRepo.setPendingEmailVerification(cleanEmail);
+        setPendingEmailVerification(cleanEmail);
+        try {
+          await sendEmailVerification(user);
+        } catch (error) {
+          return language === 'BANGLA'
+            ? `অ্যাকাউন্ট তৈরি হয়েছে, কিন্তু যাচাইকরণ ইমেইল পাঠানো যায়নি: ${formatEmailAuthError(error, language)}`
+            : `Account created, but the verification email could not be sent: ${formatEmailAuthError(error, language)}`;
+        }
+        return null;
+      } catch (error) {
+        return formatEmailAuthError(error, language);
+      } finally {
+        emailAuthLockRef.current = false;
+        setIsEmailAuthBusy(false);
+      }
     },
-    [navigateTo, updateProfileState],
+    [language],
+  );
+
+  const resendEmailVerification = useCallback(async (): Promise<string | null> => {
+    const user = auth.currentUser;
+    if (!user || user.emailVerified) {
+      return language === 'BANGLA'
+        ? 'যাচাই করার মতো কোনো অপেক্ষমাণ ইমেইল নেই।'
+        : 'There is no pending email verification.';
+    }
+    try {
+      await sendEmailVerification(user);
+      return null;
+    } catch (error) {
+      return formatEmailAuthError(error, language);
+    }
+  }, [language]);
+
+  const refreshEmailVerification = useCallback(async (): Promise<boolean> => {
+    const user = auth.currentUser;
+    if (!user) return false;
+    try {
+      await reload(user);
+      const refreshedUser = auth.currentUser ?? user;
+      setFirebaseUser(refreshedUser);
+      if (!refreshedUser.emailVerified) return false;
+      const completed = await hydrateOrSeedCloudUser(refreshedUser);
+      localStorageRepo.clearPendingEmailVerification();
+      setPendingEmailVerification(null);
+      navigateTo(completed ? 'DASHBOARD' : 'PROFILE_SETUP');
+      return true;
+    } catch (error) {
+      handleCloudAsyncError(error);
+      return false;
+    }
+  }, [handleCloudAsyncError, hydrateOrSeedCloudUser, navigateTo]);
+
+  const sendPasswordReset = useCallback(
+    async (email: string): Promise<string | null> => {
+      try {
+        await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+        return null;
+      } catch (error) {
+        return formatEmailAuthError(error, language);
+      }
+    },
+    [language],
+  );
+
+  const linkPasswordToGoogleAccount = useCallback(
+    async (password: string): Promise<string | null> => {
+      const currentUser = auth.currentUser;
+      if (
+        !currentUser?.email ||
+        !currentUser.emailVerified ||
+        !currentUser.providerData.some((provider) => provider.providerId === 'google.com')
+      ) {
+        return language === 'BANGLA'
+          ? 'পাসওয়ার্ড যুক্ত করতে আগে Google দিয়ে যাচাইকৃত লগইন করুন।'
+          : 'Sign in with a verified Google account before adding a password.';
+      }
+      if (currentUser.providerData.some((provider) => provider.providerId === 'password')) {
+        return language === 'BANGLA'
+          ? 'এই অ্যাকাউন্টে পাসওয়ার্ড আগে থেকেই যুক্ত আছে।'
+          : 'This account already has a password.';
+      }
+
+      setIsLinkingPassword(true);
+      try {
+        const reauthenticated = await reauthenticateWithPopup(currentUser, googleProvider);
+        if (reauthenticated.user.uid !== currentUser.uid) {
+          return language === 'BANGLA'
+            ? 'অন্য Google অ্যাকাউন্ট নির্বাচন করা হয়েছে।'
+            : 'A different Google account was selected.';
+        }
+        const credential = EmailAuthProvider.credential(currentUser.email, password);
+        const linked = await linkWithCredential(reauthenticated.user, credential);
+        setFirebaseUser(linked.user);
+        showToast(
+          language === 'BANGLA'
+            ? 'একই Google অ্যাকাউন্টে পাসওয়ার্ড যুক্ত হয়েছে।'
+            : 'Password linked to the existing Google account.',
+        );
+        return null;
+      } catch (error) {
+        return formatEmailAuthError(error, language);
+      } finally {
+        setIsLinkingPassword(false);
+      }
+    },
+    [language, showToast],
   );
 
   const signInWithGoogle = useCallback(
@@ -2001,7 +2379,14 @@ export function useCarHisabStore() {
     updateRememberEmail,
     updateNidStatus,
     loginSuccess,
-    signUpSuccess,
+    signUpWithEmail,
+    resendEmailVerification,
+    refreshEmailVerification,
+    sendPasswordReset,
+    pendingEmailVerification,
+    isEmailAuthBusy,
+    linkPasswordToGoogleAccount,
+    isLinkingPassword,
     logout,
     toggleSubscriptionDemo,
     activateWithAdminKey,

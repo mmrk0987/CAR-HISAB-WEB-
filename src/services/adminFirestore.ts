@@ -1272,8 +1272,20 @@ export const adminFirestore = {
         getDoc(doc(db, 'users', targetUid)),
         getDoc(doc(db, 'users', targetUid, 'vehicleDocuments', 'current')),
         getDoc(doc(db, 'users', targetUid, 'mobilServices', 'current')),
-        getDocs(query(collection(db, `users/${targetUid}/trips`), limit(400))),
-        getDocs(query(collection(db, `users/${targetUid}/bookings`), limit(400))),
+        getDocs(
+          query(
+            collection(db, `users/${targetUid}/trips`),
+            where('ownerId', '==', targetUid),
+            limit(400),
+          ),
+        ),
+        getDocs(
+          query(
+            collection(db, `users/${targetUid}/bookings`),
+            where('ownerId', '==', targetUid),
+            limit(400),
+          ),
+        ),
       ]);
 
       const summary: RestoreExecutionSummary = {
