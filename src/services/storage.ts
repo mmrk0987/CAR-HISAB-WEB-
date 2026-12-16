@@ -67,9 +67,9 @@ export function createDefaultProfile(): UserProfile {
     isProfileCompleted: false,
     isLoggedIn: false,
     isFreeTrialActive: true,
-    trialMonthsRemaining: 6,
+    trialMonthsRemaining: 12,
     registrationDateMillis: now,
-    subscriptionExpiryMillis: now + 180 * 24 * 60 * 60 * 1000,
+    subscriptionExpiryMillis: now + 365 * 24 * 60 * 60 * 1000,
     userUniqueKey: 'CH-84920',
     currentPlanName: 'ফ্রি — ১ বছর (Free for 1 year)',
   };
@@ -181,7 +181,7 @@ export const localStorageRepo = {
     p.isFreeTrialActive = true;
     p.currentPlanName = 'ফ্রি — ১ বছর (Free for 1 year)';
     if (!p.subscriptionExpiryMillis || p.subscriptionExpiryMillis < Date.now()) {
-      p.subscriptionExpiryMillis = Date.now() + 3650 * 24 * 60 * 60 * 1000;
+      p.subscriptionExpiryMillis = Date.now() + 365 * 24 * 60 * 60 * 1000;
     }
     return p;
   },
