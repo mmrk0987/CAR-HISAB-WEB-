@@ -7,6 +7,7 @@ import {
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -258,16 +259,22 @@ export interface AdminUserBundleLiveCallbacks {
 }
 
 export const adminFirestore = {
-  async fetchAllUsers(maxUsers = 150): Promise<AdminUserRecord[]> {
+  subscribeAdminUsers(
+    maxUsers: number,
+    onUsersChange: (users: AdminUserRecord[]) => void,
+    onError: (error: unknown, path: string) => void,
+  ): () => void {
     const path = 'users';
-    try {
-      const snap = await getDocs(query(collection(db, path), limit(maxUsers)));
-      return snap.docs
-        .map((d) => mapUserDoc(d.id, d.data()))
-        .sort((a, b) => b.updatedAtMillis - a.updatedAtMillis);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, path);
-    }
+    return onSnapshot(
+      query(collection(db, path), orderBy('createdAt', 'desc'), limit(maxUsers)),
+      (snap) => {
+        onUsersChange(snap.docs.map((d) => mapUserDoc(d.id, d.data())));
+      },
+      (error) => {
+        onError(error, path);
+        handleFirestoreError(error, OperationType.LIST, path);
+      },
+    );
   },
 
   async fetchAllPaymentRequests(maxItems = 150): Promise<PaymentRequestEntity[]> {
