@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Calendar,
   Car,
   Eye,
   EyeOff,
@@ -13,7 +12,6 @@ import {
 } from 'lucide-react';
 import type { AppLanguage, GoogleAuthErrorState } from '../types/carHisab';
 import { AppStrings } from '../i18n/appStrings';
-import { localStorageRepo } from '../services/storage';
 import { GoogleAuthDiagnosticCard } from '../components/GoogleAuthDiagnosticCard';
 
 interface LoginScreenProps {
@@ -21,10 +19,20 @@ interface LoginScreenProps {
   savedEmail: string;
   rememberEmail: boolean;
   isGoogleSigningIn?: boolean;
+  isEmailAuthBusy?: boolean;
+  emailVerificationEmail?: string | null;
   googleAuthError?: GoogleAuthErrorState | null;
   onRememberEmailChange: (email: string, remember: boolean) => void;
-  onLoginSuccess: (email: string, remember: boolean, name?: string) => void;
-  onSignUpSuccess: (email: string, phone: string) => void;
+  onEmailSignIn: (email: string, password: string) => Promise<string | null>;
+  onEmailSignUp: (
+    email: string,
+    password: string,
+    phone: string,
+    birthDate: string,
+  ) => Promise<string | null>;
+  onResendEmailVerification: () => Promise<string | null>;
+  onRefreshEmailVerification: () => Promise<boolean>;
+  onSendPasswordReset: (email: string) => Promise<string | null>;
   onGoogleSignIn: () => void;
   onGoogleRedirectSignIn?: () => void;
   onClearGoogleAuthError?: () => void;
@@ -37,10 +45,15 @@ export function LoginScreen({
   savedEmail,
   rememberEmail,
   isGoogleSigningIn = false,
+  isEmailAuthBusy = false,
+  emailVerificationEmail = null,
   googleAuthError = null,
   onRememberEmailChange,
-  onLoginSuccess,
-  onSignUpSuccess,
+  onEmailSignIn,
+  onEmailSignUp,
+  onResendEmailVerification,
+  onRefreshEmailVerification,
+  onSendPasswordReset,
   onGoogleSignIn,
   onGoogleRedirectSignIn,
   onClearGoogleAuthError,
@@ -69,12 +82,12 @@ export function LoginScreen({
   // Forgot Password Dialog
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState(savedEmail || '');
-  const [forgotDob, setForgotDob] = useState('');
-  const [forgotNewPass, setForgotNewPass] = useState('');
-  const [forgotConfirmPass, setForgotConfirmPass] = useState('');
   const [forgotError, setForgotError] = useState<string | null>(null);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
+  const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
+  const [verificationActionBusy, setVerificationActionBusy] = useState(false);
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = loginEmail.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -85,19 +98,11 @@ export function LoginScreen({
       setLoginError(isBn ? 'পাসওয়ার্ড দেওয়া আবশ্যক' : 'Password is required');
       return;
     }
-    const existing = localStorageRepo.getLocalAccount(cleanEmail);
-    if (existing && existing.password !== loginPassword) {
-      setLoginError(isBn ? 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়' : 'Invalid email or password');
-      return;
-    }
-    if (!existing) {
-      localStorageRepo.saveLocalAccount(cleanEmail, loginPassword, '');
-    }
     onRememberEmailChange(rememberChecked ? cleanEmail : '', rememberChecked);
-    onLoginSuccess(cleanEmail, rememberChecked);
+    setLoginError(await onEmailSignIn(cleanEmail, loginPassword));
   };
 
-  const handleSignUp = (e: React.FormEvent) => {
+  const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = signUpEmail.trim().toLowerCase();
     const phone = signUpPhone.trim();
@@ -119,43 +124,66 @@ export function LoginScreen({
       setSignUpError(isBn ? 'উভয় পাসওয়ার্ড মিলছে না' : 'Passwords do not match');
       return;
     }
-    localStorageRepo.saveLocalAccount(cleanEmail, signUpPass, phone, signUpDob.trim());
-    onToast(isBn ? 'একাউন্ট সফলভাবে তৈরি হয়েছে!' : 'Account created successfully!');
-    onSignUpSuccess(cleanEmail, phone);
+    const error = await onEmailSignUp(cleanEmail, signUpPass, phone, signUpDob.trim());
+    setSignUpError(error);
+    if (!error) {
+      onToast(
+        isBn
+          ? 'যাচাইকরণ ইমেইল পাঠানো হয়েছে। ইমেইল যাচাই করে ক্লাউড সিঙ্ক চালু করুন।'
+          : 'Verification email sent. Verify your email to enable cloud sync.',
+      );
+    }
   };
 
-  const handleResetPassword = (e: React.FormEvent) => {
+  const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = forgotEmail.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
       setForgotError(isBn ? 'সঠিক ইমেইল দিন' : 'Enter valid email');
       return;
     }
-    if (forgotNewPass.length < 6) {
-      setForgotError(isBn ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে' : 'New password must be >= 6 chars');
+    const error = await onSendPasswordReset(cleanEmail);
+    if (error) {
+      setForgotError(error);
       return;
     }
-    if (forgotNewPass !== forgotConfirmPass) {
-      setForgotError(isBn ? 'পাসওয়ার্ড মিলছে না' : 'Passwords do not match');
-      return;
-    }
-    const existing = localStorageRepo.getLocalAccount(cleanEmail);
-    if (!existing) {
-      setForgotError(isBn ? 'এই ইমেইলে কোনো একাউন্ট পাওয়া যায়নি' : 'Account not found for this email');
-      return;
-    }
-    if (existing.birthDate && forgotDob.trim() && existing.birthDate !== forgotDob.trim()) {
-      setForgotError(isBn ? 'প্রদত্ত তথ্য মিলছে না' : 'Provided birth date does not match');
-      return;
-    }
-    localStorageRepo.saveLocalAccount(cleanEmail, forgotNewPass, existing.phone, existing.birthDate);
     setShowForgotModal(false);
     setForgotError(null);
     onToast(
       isBn
-        ? 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে! নতুন পাসওয়ার্ড দিয়ে প্রবেশ করুন।'
-        : 'Password reset successful! Please sign in.',
+        ? 'যদি এই ইমেইলে Firebase অ্যাকাউন্ট থাকে, পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।'
+        : 'If a Firebase account exists for this email, a password reset link will be sent.',
     );
+  };
+
+  const handleResendVerification = async () => {
+    setVerificationActionBusy(true);
+    setVerificationError(null);
+    setVerificationNotice(null);
+    const error = await onResendEmailVerification();
+    if (error) {
+      setVerificationError(error);
+    } else {
+      setVerificationNotice(
+        isBn ? 'যাচাইকরণ ইমেইল আবার পাঠানো হয়েছে।' : 'Verification email sent again.',
+      );
+    }
+    setVerificationActionBusy(false);
+  };
+
+  const handleCheckVerification = async () => {
+    setVerificationActionBusy(true);
+    setVerificationError(null);
+    setVerificationNotice(null);
+    const verified = await onRefreshEmailVerification();
+    if (!verified) {
+      setVerificationError(
+        isBn
+          ? 'ইমেইল এখনো যাচাই হয়নি। ইনবক্সে লিংকটি খুলে আবার চেষ্টা করুন।'
+          : 'Email is not verified yet. Open the link in your inbox, then try again.',
+      );
+    }
+    setVerificationActionBusy(false);
   };
 
   return (
@@ -170,6 +198,47 @@ export function LoginScreen({
             {AppStrings.loginSubtitle(language)}
           </p>
         </div>
+
+        {emailVerificationEmail && (
+          <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+            <div className="text-sm font-bold text-x-text">
+              {isBn ? 'ইমেইল যাচাই করুন' : 'Verify your email'}
+            </div>
+            <p className="mt-1 text-xs text-x-muted">
+              {isBn
+                ? `${emailVerificationEmail}-এ পাঠানো লিংকটি খুলুন। যাচাই না হওয়া পর্যন্ত Firestore-এ ডেটা সেভ হবে না।`
+                : `Open the verification link sent to ${emailVerificationEmail}. Firestore saves are unavailable until verification.`}
+            </p>
+            {verificationError && (
+              <div className="mt-2 rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                {verificationError}
+              </div>
+            )}
+            {verificationNotice && (
+              <div className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {verificationNotice}
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={verificationActionBusy}
+                onClick={() => void handleCheckVerification()}
+                className="min-h-[38px] flex-1 rounded-lg bg-x-accent px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+              >
+                {isBn ? 'যাচাই সম্পন্ন করেছি' : "I've verified"}
+              </button>
+              <button
+                type="button"
+                disabled={verificationActionBusy}
+                onClick={() => void handleResendVerification()}
+                className="min-h-[38px] flex-1 rounded-lg border border-x-border-strong bg-x-bg px-3 py-2 text-xs font-bold text-x-text disabled:opacity-60"
+              >
+                {isBn ? 'ইমেইল আবার পাঠান' : 'Resend email'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Tab Toggle */}
         <div className="mb-5 grid grid-cols-2 rounded-xl border border-x-border bg-x-bg p-1">
@@ -277,9 +346,16 @@ export function LoginScreen({
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-x-accent py-3 text-sm font-bold text-white transition hover:bg-x-accent-hover"
+              disabled={isEmailAuthBusy}
+              className="w-full rounded-xl bg-x-accent py-3 text-sm font-bold text-white transition hover:bg-x-accent-hover disabled:opacity-60"
             >
-              {isBn ? 'লগইন করুন' : 'Sign In'}
+              {isEmailAuthBusy
+                ? isBn
+                  ? 'অপেক্ষা করুন...'
+                  : 'Please wait...'
+                : isBn
+                  ? 'লগইন করুন'
+                  : 'Sign In'}
             </button>
           </form>
         ) : (
@@ -386,9 +462,16 @@ export function LoginScreen({
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-x-accent py-3 text-sm font-bold text-white transition hover:bg-x-accent-hover"
+              disabled={isEmailAuthBusy}
+              className="w-full rounded-xl bg-x-accent py-3 text-sm font-bold text-white transition hover:bg-x-accent-hover disabled:opacity-60"
             >
-              {isBn ? 'একাউন্ট খুলুন' : 'Register'}
+              {isEmailAuthBusy
+                ? isBn
+                  ? 'অপেক্ষা করুন...'
+                  : 'Please wait...'
+                : isBn
+                  ? 'একাউন্ট খুলুন'
+                  : 'Register'}
             </button>
           </form>
         )}
@@ -404,7 +487,7 @@ export function LoginScreen({
         <div className="space-y-2.5">
           <button
             type="button"
-            disabled={isGoogleSigningIn}
+            disabled={isGoogleSigningIn || isEmailAuthBusy}
             onClick={onGoogleSignIn}
             className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-x-border-strong bg-x-bg py-2.5 text-xs font-extrabold text-x-text transition hover:border-x-accent-border hover:bg-x-hover disabled:opacity-60"
           >
@@ -481,43 +564,11 @@ export function LoginScreen({
                   className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
-              <div>
-                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-x-text">
-                  <Calendar className="h-3.5 w-3.5 text-x-muted" />
-                  {isBn ? 'জন্ম তারিখ (যদি দেওয়া থাকে)' : 'Birth Date (if set)'}
-                </label>
-                <input
-                  type="text"
-                  value={forgotDob}
-                  onChange={(e) => setForgotDob(e.target.value)}
-                  placeholder="DD-MM-YYYY"
-                  className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-x-text">
-                  {isBn ? 'নতুন পাসওয়ার্ড' : 'New Password'}
-                </label>
-                <input
-                  type="password"
-                  value={forgotNewPass}
-                  onChange={(e) => setForgotNewPass(e.target.value)}
-                  placeholder="******"
-                  className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-x-text">
-                  {isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm Password'}
-                </label>
-                <input
-                  type="password"
-                  value={forgotConfirmPass}
-                  onChange={(e) => setForgotConfirmPass(e.target.value)}
-                  placeholder="******"
-                  className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
-                />
-              </div>
+              <p className="text-xs text-x-muted">
+                {isBn
+                  ? 'আপনার ইমেইলে পাসওয়ার্ড রিসেট লিংক পাঠানো হবে।'
+                  : 'A password reset link will be sent to your email.'}
+              </p>
               {forgotError && (
                 <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400">
                   {forgotError}
@@ -525,9 +576,16 @@ export function LoginScreen({
               )}
               <button
                 type="submit"
-                className="w-full rounded-xl bg-x-accent py-2.5 text-sm font-bold text-white transition hover:bg-x-accent-hover"
+                disabled={isEmailAuthBusy}
+                className="w-full rounded-xl bg-x-accent py-2.5 text-sm font-bold text-white transition hover:bg-x-accent-hover disabled:opacity-60"
               >
-                {isBn ? 'পাসওয়ার্ড পরিবর্তন করুন' : 'Update Password'}
+                {isEmailAuthBusy
+                  ? isBn
+                    ? 'অপেক্ষা করুন...'
+                    : 'Please wait...'
+                  : isBn
+                    ? 'রিসেট লিংক পাঠান'
+                    : 'Send Reset Link'}
               </button>
             </form>
           </div>

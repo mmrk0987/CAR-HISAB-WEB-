@@ -24,6 +24,49 @@ export function isBenignGoogleAuthCancellation(err: unknown): boolean {
   return code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
 }
 
+export function formatEmailAuthError(err: unknown, language: AppLanguage): string {
+  const isBn = language === 'BANGLA';
+  const code = extractFirebaseErrorCode(err);
+
+  switch (code) {
+    case 'auth/invalid-email':
+      return isBn ? 'সঠিক ইমেইল ঠিকানা দিন।' : 'Enter a valid email address.';
+    case 'auth/weak-password':
+      return isBn ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'Password must be at least 6 characters.';
+    case 'auth/email-already-in-use':
+    case 'auth/account-exists-with-different-credential':
+      return isBn
+        ? 'এই ইমেইলে অ্যাকাউন্ট আছে। আগে Google দিয়ে লগইন করুন, চাইলে সেটিংস থেকে পাসওয়ার্ড যুক্ত করুন।'
+        : 'An account already uses this email. Sign in with Google, then optionally add a password in Settings.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return isBn
+        ? 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।'
+        : 'Email or password is incorrect.';
+    case 'auth/operation-not-allowed':
+      return isBn
+        ? 'Firebase-এ Email/Password লগইন চালু নেই। Firebase Console থেকে এটি চালু করুন।'
+        : 'Email/Password sign-in is disabled. Enable it in Firebase Console.';
+    case 'auth/too-many-requests':
+      return isBn
+        ? 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।'
+        : 'Too many attempts. Please try again later.';
+    case 'auth/network-request-failed':
+      return isBn
+        ? 'ইন্টারনেট সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।'
+        : 'Network error. Check your connection and try again.';
+    case 'auth/requires-recent-login':
+      return isBn
+        ? 'নিরাপত্তার জন্য আবার Google দিয়ে লগইন করে চেষ্টা করুন।'
+        : 'For security, sign in with Google again and retry.';
+    default:
+      return isBn
+        ? 'অ্যাকাউন্টে লগইন করা যায়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।'
+        : 'Could not complete account sign-in. Check your details and try again.';
+  }
+}
+
 export function formatGoogleAuthError(err: unknown, language: AppLanguage): GoogleAuthErrorState {
   const isBn = language === 'BANGLA';
   const code = extractFirebaseErrorCode(err);

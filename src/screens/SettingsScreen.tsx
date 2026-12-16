@@ -65,6 +65,9 @@ interface SettingsScreenProps {
   googlePhotoUrl?: string | null;
   isCloudSyncing?: boolean;
   isGoogleSigningIn?: boolean;
+  isGoogleAccount?: boolean;
+  hasPasswordProvider?: boolean;
+  isLinkingPassword?: boolean;
   googleAuthError?: GoogleAuthErrorState | null;
   cloudSyncWarning?: string | null;
   isAdminUser?: boolean;
@@ -72,6 +75,7 @@ interface SettingsScreenProps {
   onSyncToCloud: () => void;
   onSwitchGoogleAccount?: () => void;
   onDisconnectGoogleAccount?: () => void;
+  onLinkPassword?: (password: string) => Promise<string | null>;
   onGoogleRedirectSignIn?: () => void;
   onClearGoogleAuthError?: () => void;
   onLogout: () => void;
@@ -99,6 +103,9 @@ export function SettingsScreen({
   googlePhotoUrl = null,
   isCloudSyncing = false,
   isGoogleSigningIn = false,
+  isGoogleAccount = false,
+  hasPasswordProvider = false,
+  isLinkingPassword = false,
   googleAuthError = null,
   cloudSyncWarning = null,
   isAdminUser = false,
@@ -106,6 +113,7 @@ export function SettingsScreen({
   onSyncToCloud,
   onSwitchGoogleAccount,
   onDisconnectGoogleAccount,
+  onLinkPassword,
   onGoogleRedirectSignIn,
   onClearGoogleAuthError,
   onLogout,
@@ -113,8 +121,29 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const isBn = language === 'BANGLA';
 
+  const handleLinkPassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (linkPassword.length < 6) {
+      setLinkPasswordError(isBn ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'Password must be at least 6 characters.');
+      return;
+    }
+    if (linkPassword !== confirmLinkPassword) {
+      setLinkPasswordError(isBn ? 'পাসওয়ার্ড মিলছে না।' : 'Passwords do not match.');
+      return;
+    }
+    const error = await onLinkPassword?.(linkPassword);
+    setLinkPasswordError(error ?? null);
+    if (!error) {
+      setLinkPassword('');
+      setConfirmLinkPassword('');
+    }
+  };
+
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
+  const [linkPassword, setLinkPassword] = useState('');
+  const [confirmLinkPassword, setConfirmLinkPassword] = useState('');
+  const [linkPasswordError, setLinkPasswordError] = useState<string | null>(null);
 
   const [editDriverName, setEditDriverName] = useState(userProfile.driverName);
   const [editCarName, setEditCarName] = useState(userProfile.carName);
@@ -474,7 +503,7 @@ export function SettingsScreen({
           </span>
         </button>
 
-        {cloudUserEmail && (onSwitchGoogleAccount || onDisconnectGoogleAccount) && (
+        {isGoogleAccount && cloudUserEmail && (onSwitchGoogleAccount || onDisconnectGoogleAccount) && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {onSwitchGoogleAccount && (
               <button
@@ -497,6 +526,60 @@ export function SettingsScreen({
               </button>
             )}
           </div>
+        )}
+
+        {isGoogleAccount && !hasPasswordProvider && onLinkPassword && (
+          <form onSubmit={handleLinkPassword} className="mt-3 space-y-2 rounded-xl border border-x-border bg-x-bg p-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-x-text">
+              <KeyRound className="h-4 w-4 text-x-accent-fg" />
+              {isBn ? 'ঐচ্ছিকভাবে পাসওয়ার্ড যুক্ত করুন' : 'Optionally add a password'}
+            </div>
+            <p className="text-[11px] text-x-muted">
+              {isBn
+                ? 'এটি একই Google অ্যাকাউন্টে পাসওয়ার্ড যোগ করবে; নতুন অ্যাকাউন্ট তৈরি হবে না।'
+                : 'This adds a password to the same Google account; it will not create a second account.'}
+            </p>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={linkPassword}
+              onChange={(event) => {
+                setLinkPassword(event.target.value);
+                setLinkPasswordError(null);
+              }}
+              placeholder={isBn ? 'পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'Password (at least 6 characters)'}
+              className="w-full rounded-lg border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border"
+            />
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={confirmLinkPassword}
+              onChange={(event) => {
+                setConfirmLinkPassword(event.target.value);
+                setLinkPasswordError(null);
+              }}
+              placeholder={isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm password'}
+              className="w-full rounded-lg border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border"
+            />
+            {linkPasswordError && (
+              <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                {linkPasswordError}
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={isLinkingPassword}
+              className="w-full rounded-lg bg-x-accent px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+            >
+              {isLinkingPassword
+                ? isBn
+                  ? 'অপেক্ষা করুন...'
+                  : 'Please wait...'
+                : isBn
+                  ? 'Google অ্যাকাউন্টে পাসওয়ার্ড যুক্ত করুন'
+                  : 'Link password to Google account'}
+            </button>
+          </form>
         )}
 
         {googleAuthError && (

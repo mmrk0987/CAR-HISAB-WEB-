@@ -92,10 +92,15 @@ export function App() {
           savedEmail={store.userProfile.savedEmail}
           rememberEmail={store.userProfile.rememberEmail}
           isGoogleSigningIn={store.isGoogleSigningIn}
+          isEmailAuthBusy={store.isEmailAuthBusy}
+          emailVerificationEmail={store.pendingEmailVerification}
           googleAuthError={store.googleAuthError}
           onRememberEmailChange={store.updateRememberEmail}
-          onLoginSuccess={store.loginSuccess}
-          onSignUpSuccess={store.signUpSuccess}
+          onEmailSignIn={store.loginSuccess}
+          onEmailSignUp={store.signUpWithEmail}
+          onResendEmailVerification={store.resendEmailVerification}
+          onRefreshEmailVerification={store.refreshEmailVerification}
+          onSendPasswordReset={store.sendPasswordReset}
           onGoogleSignIn={() => {
             void store.signInWithGoogle();
           }}
@@ -133,7 +138,15 @@ export function App() {
           language={store.language}
           initialProfile={store.userProfile}
           onSaveProfile={(carName, carModel, carNumber, driverName, phone, email) => {
-            store.updateProfile(carName, carModel, carNumber, driverName, phone, email);
+            void store.updateProfile(carName, carModel, carNumber, driverName, phone, email).then((saved) => {
+              if (!saved) {
+                store.showToast(
+                  store.language === 'BANGLA'
+                    ? 'প্রোফাইল ক্লাউডে সেভ হয়নি। সেটিংস থেকে আবার সিঙ্ক করুন।'
+                    : 'Profile was not saved to the cloud. Retry sync from Settings.',
+                );
+              }
+            });
             store.navigateTo('DASHBOARD');
           }}
         />
@@ -162,15 +175,26 @@ export function App() {
             else if (res.error) store.showToast(res.error);
           }}
           onSaveQuickProfile={(driverName, carNumber, carModel) => {
-            store.updateProfile(
-              store.userProfile.carName,
-              carModel,
-              carNumber,
-              driverName,
-              store.userProfile.driverPhone,
-              store.userProfile.driverEmail,
-            );
-            store.showToast(store.language === 'BANGLA' ? 'প্রোফাইল আপডেট হয়েছে' : 'Profile updated');
+            void store
+              .updateProfile(
+                store.userProfile.carName,
+                carModel,
+                carNumber,
+                driverName,
+                store.userProfile.driverPhone,
+                store.userProfile.driverEmail,
+              )
+              .then((saved) => {
+                store.showToast(
+                  saved
+                    ? store.language === 'BANGLA'
+                      ? 'প্রোফাইল আপডেট হয়েছে'
+                      : 'Profile updated'
+                    : store.language === 'BANGLA'
+                      ? 'প্রোফাইল ক্লাউডে সেভ হয়নি। সেটিংস থেকে আবার সিঙ্ক করুন।'
+                      : 'Profile was not saved to the cloud. Retry sync from Settings.',
+                );
+              });
           }}
           isAdminUser={store.isAdminUser}
           isCloudSynced={Boolean(store.firebaseUser && store.firebaseUser.emailVerified)}
@@ -329,8 +353,17 @@ export function App() {
           onLanguageChange={store.setLanguage}
           onThemeModeChange={store.setThemeMode}
           onUpdateProfile={(cn, cm, cnum, dn, ph, em) => {
-            store.updateProfile(cn, cm, cnum, dn, ph, em);
-            store.showToast(store.language === 'BANGLA' ? 'প্রোফাইল সংরক্ষিত হয়েছে' : 'Profile saved');
+            void store.updateProfile(cn, cm, cnum, dn, ph, em).then((saved) => {
+              store.showToast(
+                saved
+                  ? store.language === 'BANGLA'
+                    ? 'প্রোফাইল সংরক্ষিত হয়েছে'
+                    : 'Profile saved'
+                  : store.language === 'BANGLA'
+                    ? 'প্রোফাইল ক্লাউডে সেভ হয়নি। সেটিংস থেকে আবার সিঙ্ক করুন।'
+                    : 'Profile was not saved to the cloud. Retry sync from Settings.',
+              );
+            });
           }}
           onUpdateProfilePhoto={store.updateProfilePhoto}
           onExportTrips={store.performExport}
@@ -344,6 +377,13 @@ export function App() {
           googlePhotoUrl={store.googlePhotoUrl}
           isCloudSyncing={store.isCloudSyncing}
           isGoogleSigningIn={store.isGoogleSigningIn}
+          isGoogleAccount={Boolean(
+            store.firebaseUser?.providerData.some((provider) => provider.providerId === 'google.com'),
+          )}
+          hasPasswordProvider={Boolean(
+            store.firebaseUser?.providerData.some((provider) => provider.providerId === 'password'),
+          )}
+          isLinkingPassword={store.isLinkingPassword}
           googleAuthError={store.googleAuthError}
           cloudSyncWarning={store.cloudSyncWarning}
           isAdminUser={store.isAdminUser}
@@ -357,6 +397,7 @@ export function App() {
           onDisconnectGoogleAccount={() => {
             void store.disconnectGoogleAccount();
           }}
+          onLinkPassword={store.linkPasswordToGoogleAccount}
           onGoogleRedirectSignIn={() => {
             void store.signInWithGoogle({ useRedirect: true });
           }}

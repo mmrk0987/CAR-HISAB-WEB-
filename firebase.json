@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "database": "ai-studio-carhisab-2a08be9a-e191-45b2-9765-8c207c82e21e",
     "rules": "firestore.rules"
   },
   "hosting": {
