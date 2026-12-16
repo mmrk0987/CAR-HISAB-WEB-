@@ -730,7 +730,7 @@ export function DashboardScreen({
 
             <div className="mt-3 grid grid-cols-3 gap-2">
               {ENGLISH_MONTHS.map((mName, idx) => {
-                const label = isBn ? BENGALI_MONTHS[idx] : mName.slice(0, 3);
+                const label = isBn ? BENGALI_MONTHS[idx] : mName;
                 const selected = pickerMonth === idx;
                 return (
                   <button

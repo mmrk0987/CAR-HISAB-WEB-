@@ -169,14 +169,16 @@ export interface MonthlySummaryData {
 export interface VehicleDocuments {
   taxTokenExpiryMillis: number;
   taxTokenNumber: string;
+  taxTokenPhotoUri: string;
   fitnessExpiryMillis: number;
   fitnessNumber: string;
-  routePermitExpiryMillis: number;
-  routePermitNumber: string;
+  fitnessPhotoUri: string;
   insuranceExpiryMillis: number;
   insuranceNumber: string;
+  insurancePhotoUri: string;
   drivingLicenseExpiryMillis: number;
   drivingLicenseNumber: string;
+  drivingLicensePhotoUri: string;
 }
 
 export interface MobilServiceInfo {

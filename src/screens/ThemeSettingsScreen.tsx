@@ -77,7 +77,7 @@ export function ThemeSettingsScreen({
               onClick={() => onThemeModeChange(mode)}
               className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition ${
                 selected
-                  ? 'border-2 border-x-accent-border bg-x-accent-soft'
+                  ? 'border border-x-accent-border bg-x-accent-soft'
                   : 'border-x-border bg-x-surface hover:bg-x-hover'
               }`}
             >

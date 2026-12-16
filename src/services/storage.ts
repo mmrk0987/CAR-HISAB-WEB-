@@ -71,7 +71,7 @@ export function createDefaultProfile(): UserProfile {
     registrationDateMillis: now,
     subscriptionExpiryMillis: now + 180 * 24 * 60 * 60 * 1000,
     userUniqueKey: 'CH-84920',
-    currentPlanName: 'লাইফটাইম ফ্রি (Lifetime Free)',
+    currentPlanName: 'ফ্রি — ১ বছর (Free for 1 year)',
   };
 }
 
@@ -81,14 +81,16 @@ export function createDefaultDocuments(): VehicleDocuments {
   return {
     taxTokenExpiryMillis: now + 90 * dayMs,
     taxTokenNumber: '',
+    taxTokenPhotoUri: '',
     fitnessExpiryMillis: now + 180 * dayMs,
     fitnessNumber: '',
-    routePermitExpiryMillis: now + 120 * dayMs,
-    routePermitNumber: '',
+    fitnessPhotoUri: '',
     insuranceExpiryMillis: now + 240 * dayMs,
     insuranceNumber: '',
+    insurancePhotoUri: '',
     drivingLicenseExpiryMillis: now + 365 * dayMs,
     drivingLicenseNumber: '',
+    drivingLicensePhotoUri: '',
   };
 }
 
@@ -177,7 +179,7 @@ export const localStorageRepo = {
       ...safeParse(localStorage.getItem(scopedKey(KEYS.PROFILE, target)), {}),
     };
     p.isFreeTrialActive = true;
-    p.currentPlanName = 'লাইফটাইম ফ্রি (Lifetime Free)';
+    p.currentPlanName = 'ফ্রি — ১ বছর (Free for 1 year)';
     if (!p.subscriptionExpiryMillis || p.subscriptionExpiryMillis < Date.now()) {
       p.subscriptionExpiryMillis = Date.now() + 3650 * 24 * 60 * 60 * 1000;
     }

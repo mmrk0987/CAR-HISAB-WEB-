@@ -138,7 +138,7 @@ export function matchesTripSearch(trip: TripEntity, rawQuery: string): boolean {
     `${pad2(day)}-${pad2(month)}-${year}`,
     `${day}/${month}`,
     `${pad2(day)}/${pad2(month)}`,
-    `${day} ${eMonth.slice(0, 3)}`.toLowerCase(),
+    `${day} ${eMonth}`.toLowerCase(),
     `${day} ${bMonth}`.toLowerCase(),
     String(year),
   ];
@@ -1685,7 +1685,7 @@ export function useCarHisabStore() {
         );
         const dProfit = dTrips.reduce((s, t) => s + t.profit, 0);
         const firstDate = new Date(dTrips[0].dateMillis);
-        const dateLabel = `${String(firstDate.getDate()).padStart(2, '0')} ${ENGLISH_MONTHS[firstDate.getMonth()].slice(0, 3)}`;
+        const dateLabel = `${String(firstDate.getDate()).padStart(2, '0')} ${ENGLISH_MONTHS[firstDate.getMonth()]}`;
         return {
           dayOfMonth: day,
           dateLabel,

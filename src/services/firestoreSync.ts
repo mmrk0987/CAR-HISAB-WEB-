@@ -167,14 +167,16 @@ export function buildDocsPayload(uid: string, docs: VehicleDocuments) {
     ownerId: uid,
     taxTokenExpiryMillis: clampNonNeg(docs.taxTokenExpiryMillis),
     taxTokenNumber: clampStr(docs.taxTokenNumber, MAX_DOC_NUM),
+    taxTokenPhotoUri: clampStr(docs.taxTokenPhotoUri || '', 750000),
     fitnessExpiryMillis: clampNonNeg(docs.fitnessExpiryMillis),
     fitnessNumber: clampStr(docs.fitnessNumber, MAX_DOC_NUM),
-    routePermitExpiryMillis: clampNonNeg(docs.routePermitExpiryMillis),
-    routePermitNumber: clampStr(docs.routePermitNumber, MAX_DOC_NUM),
+    fitnessPhotoUri: clampStr(docs.fitnessPhotoUri || '', 750000),
     insuranceExpiryMillis: clampNonNeg(docs.insuranceExpiryMillis),
     insuranceNumber: clampStr(docs.insuranceNumber, MAX_DOC_NUM),
+    insurancePhotoUri: clampStr(docs.insurancePhotoUri || '', 750000),
     drivingLicenseExpiryMillis: clampNonNeg(docs.drivingLicenseExpiryMillis),
     drivingLicenseNumber: clampStr(docs.drivingLicenseNumber, MAX_DOC_NUM),
+    drivingLicensePhotoUri: clampStr(docs.drivingLicensePhotoUri || '', 750000),
   };
 }
 
@@ -255,14 +257,16 @@ function mapDocsData(data: DocumentData): VehicleDocuments {
   return {
     taxTokenExpiryMillis: Number(data.taxTokenExpiryMillis) || 0,
     taxTokenNumber: String(data.taxTokenNumber || ''),
+    taxTokenPhotoUri: String(data.taxTokenPhotoUri || ''),
     fitnessExpiryMillis: Number(data.fitnessExpiryMillis) || 0,
     fitnessNumber: String(data.fitnessNumber || ''),
-    routePermitExpiryMillis: Number(data.routePermitExpiryMillis) || 0,
-    routePermitNumber: String(data.routePermitNumber || ''),
+    fitnessPhotoUri: String(data.fitnessPhotoUri || ''),
     insuranceExpiryMillis: Number(data.insuranceExpiryMillis) || 0,
     insuranceNumber: String(data.insuranceNumber || ''),
+    insurancePhotoUri: String(data.insurancePhotoUri || ''),
     drivingLicenseExpiryMillis: Number(data.drivingLicenseExpiryMillis) || 0,
     drivingLicenseNumber: String(data.drivingLicenseNumber || ''),
+    drivingLicensePhotoUri: String(data.drivingLicensePhotoUri || ''),
   };
 }
 
@@ -757,14 +761,16 @@ export const firestoreSync = {
         await updateDoc(ref, {
           taxTokenExpiryMillis: payload.taxTokenExpiryMillis,
           taxTokenNumber: payload.taxTokenNumber,
+          taxTokenPhotoUri: payload.taxTokenPhotoUri,
           fitnessExpiryMillis: payload.fitnessExpiryMillis,
           fitnessNumber: payload.fitnessNumber,
-          routePermitExpiryMillis: payload.routePermitExpiryMillis,
-          routePermitNumber: payload.routePermitNumber,
+          fitnessPhotoUri: payload.fitnessPhotoUri,
           insuranceExpiryMillis: payload.insuranceExpiryMillis,
           insuranceNumber: payload.insuranceNumber,
+          insurancePhotoUri: payload.insurancePhotoUri,
           drivingLicenseExpiryMillis: payload.drivingLicenseExpiryMillis,
           drivingLicenseNumber: payload.drivingLicenseNumber,
+          drivingLicensePhotoUri: payload.drivingLicensePhotoUri,
           updatedAt: serverTimestamp(),
         });
       }

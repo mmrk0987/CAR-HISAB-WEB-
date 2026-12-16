@@ -22,18 +22,18 @@
 
 html.dark {
   --x-bg: #000000;
-  --x-surface: #16181c;
-  --x-surface-elevated: #16181c;
-  --x-surface-hover: #1d1f23;
+  --x-surface: #000000;
+  --x-surface-elevated: #000000;
+  --x-surface-hover: #000000;
   --x-text: #e7e9ea;
   --x-text-muted: #71767b;
-  --x-border: #2f3336;
-  --x-border-strong: #2f3336;
+  --x-border: #ffffff;
+  --x-border-strong: #ffffff;
   --x-accent: #32373e;
   --x-accent-hover: #3f454e;
   --x-accent-fg: #e7e9ea;
-  --x-accent-border: #5c626b;
-  --x-accent-soft: #22262b;
+  --x-accent-border: #ffffff;
+  --x-accent-soft: #000000;
   --x-chart-primary: #6c727a;
   --x-btn-text: #ffffff;
   --x-toggle-off: #2f3336;
