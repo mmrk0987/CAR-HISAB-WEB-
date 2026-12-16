@@ -1,6 +1,62 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --x-bg: #ffffff;
+  --x-surface: #f7f9f9;
+  --x-surface-elevated: #ffffff;
+  --x-surface-hover: #eff3f4;
+  --x-text: #0f1419;
+  --x-text-muted: #536471;
+  --x-border: #eff3f4;
+  --x-border-strong: #cfd9de;
+  --x-accent: #272b30;
+  --x-accent-hover: #1b1e22;
+  --x-accent-fg: #272b30;
+  --x-accent-border: #272b30;
+  --x-accent-soft: #ebeef0;
+  --x-chart-primary: #272b30;
+  --x-btn-text: #ffffff;
+  --x-toggle-off: #cfd9de;
+}
+
+html.dark {
+  --x-bg: #000000;
+  --x-surface: #16181c;
+  --x-surface-elevated: #16181c;
+  --x-surface-hover: #1d1f23;
+  --x-text: #e7e9ea;
+  --x-text-muted: #71767b;
+  --x-border: #2f3336;
+  --x-border-strong: #2f3336;
+  --x-accent: #32373e;
+  --x-accent-hover: #3f454e;
+  --x-accent-fg: #e7e9ea;
+  --x-accent-border: #5c626b;
+  --x-accent-soft: #22262b;
+  --x-chart-primary: #6c727a;
+  --x-btn-text: #ffffff;
+  --x-toggle-off: #2f3336;
+}
+
+@theme {
+  --color-x-bg: var(--x-bg);
+  --color-x-surface: var(--x-surface);
+  --color-x-elevated: var(--x-surface-elevated);
+  --color-x-hover: var(--x-surface-hover);
+  --color-x-text: var(--x-text);
+  --color-x-muted: var(--x-text-muted);
+  --color-x-border: var(--x-border);
+  --color-x-border-strong: var(--x-border-strong);
+  --color-x-accent: var(--x-accent);
+  --color-x-accent-hover: var(--x-accent-hover);
+  --color-x-accent-fg: var(--x-accent-fg);
+  --color-x-accent-border: var(--x-accent-border);
+  --color-x-accent-soft: var(--x-accent-soft);
+  --color-x-chart-primary: var(--x-chart-primary);
+  --color-x-toggle-off: var(--x-toggle-off);
+}
+
 @layer base {
   :root {
     --font-sans: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
@@ -10,18 +66,21 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #ffffff;
-    color: #000000;
+    background-color: var(--x-bg);
+    color: var(--x-text);
     margin: 0;
     padding: 0;
     min-height: 100%;
     overflow-x: hidden;
   }
 
-  html.dark,
-  html.dark body {
-    background-color: #000000;
-    color: #ffffff;
+  a {
+    color: var(--x-accent-fg);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--x-accent-border);
+    outline-offset: 2px;
   }
 }
 
@@ -39,12 +98,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.35);
+  background: rgba(113, 118, 123, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 128, 0.6);
+  background: rgba(113, 118, 123, 0.6);
 }
 
 @media print {

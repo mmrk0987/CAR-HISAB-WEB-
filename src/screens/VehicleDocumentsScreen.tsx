@@ -143,22 +143,22 @@ export function VehicleDocumentsScreen({
         <button
           type="button"
           onClick={onBack}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-x-border-strong bg-x-surface text-x-text transition hover:bg-x-hover"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <h1 className="text-lg font-extrabold">{AppStrings.vehicleDocsTitle(language)}</h1>
+        <h1 className="text-lg font-extrabold text-x-text">{AppStrings.vehicleDocsTitle(language)}</h1>
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-x-border bg-x-surface p-1">
         <button
           type="button"
           onClick={() => setActiveTab('DOCS')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+          className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
             activeTab === 'DOCS'
-              ? 'bg-black text-white dark:bg-white dark:text-black'
-              : 'text-neutral-600 dark:text-neutral-400'
+              ? 'bg-x-accent text-white'
+              : 'text-x-muted hover:text-x-text'
           }`}
         >
           <FileText className="h-3.5 w-3.5" />
@@ -167,10 +167,10 @@ export function VehicleDocumentsScreen({
         <button
           type="button"
           onClick={() => setActiveTab('MOBIL')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+          className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
             activeTab === 'MOBIL'
-              ? 'bg-black text-white dark:bg-white dark:text-black'
-              : 'text-neutral-600 dark:text-neutral-400'
+              ? 'bg-x-accent text-white'
+              : 'text-x-muted hover:text-x-text'
           }`}
         >
           <Droplets className="h-3.5 w-3.5" />
@@ -189,30 +189,34 @@ export function VehicleDocumentsScreen({
                 key={row.key}
                 className={`rounded-2xl border p-4 ${
                   expired
-                    ? 'border-black bg-neutral-100 dark:border-white dark:bg-neutral-900'
-                    : 'border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950'
+                    ? 'border-red-500/40 bg-red-500/5'
+                    : soon
+                      ? 'border-amber-500/40 bg-x-surface'
+                      : 'border-x-border bg-x-surface'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-extrabold">{row.title}</h3>
-                    <div className="mt-1 text-xs text-neutral-500">
-                      {row.num ? `#${row.num}` : isBn ? 'নম্বর যুক্ত করা হয়নি' : 'Number not set'} •{' '}
+                    <h3 className="text-sm font-extrabold text-x-text">{row.title}</h3>
+                    <div className="mt-1 text-xs text-x-muted">
+                      {row.num ? `#${row.num}` : isBn ? 'নম্বর যুক্ত করা হয়নি' : 'Number not set'} ·{' '}
                       {formatDateDdMmmYyyy(row.expiry)}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                        expired || soon
-                          ? 'bg-black text-white dark:bg-white dark:text-black'
-                          : 'border border-neutral-300 dark:border-neutral-700'
+                      className={`inline-flex items-center gap-1 text-xs font-bold tabular-nums ${
+                        expired
+                          ? 'text-red-500'
+                          : soon
+                            ? 'text-amber-500'
+                            : 'text-emerald-500'
                       }`}
                     >
                       {expired ? (
-                        <AlertCircle className="h-3 w-3" />
+                        <AlertCircle className="h-3.5 w-3.5" />
                       ) : (
-                        <CheckCircle2 className="h-3 w-3" />
+                        <CheckCircle2 className="h-3.5 w-3.5" />
                       )}
                       {expired
                         ? isBn
@@ -225,7 +229,7 @@ export function VehicleDocumentsScreen({
                     <button
                       type="button"
                       onClick={() => openEditDoc(row.key, row.num, row.expiry)}
-                      className="rounded-lg border border-neutral-300 p-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-x-border-strong bg-x-bg text-x-text transition hover:border-x-accent-border hover:text-x-accent-fg"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
@@ -238,15 +242,15 @@ export function VehicleDocumentsScreen({
       ) : (
         <div className="space-y-4">
           {/* Odometer Card */}
-          <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
-            <div className="flex items-center justify-between">
+          <div className="rounded-2xl border border-x-border bg-x-surface p-4">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Gauge className="h-5 w-5" />
+                <Gauge className="h-5 w-5 text-x-accent-fg" />
                 <div>
-                  <div className="text-xs text-neutral-500">
+                  <div className="text-xs text-x-muted">
                     {isBn ? 'বর্তমান ওডোমিটার' : 'Current Odometer'}
                   </div>
-                  <div className="text-xl font-black tabular-nums">
+                  <div className="text-xl font-black text-x-text tabular-nums">
                     {Math.round(mobilService.currentOdometerKm).toLocaleString('en-US')} KM
                   </div>
                 </div>
@@ -257,7 +261,7 @@ export function VehicleDocumentsScreen({
                   setOdoInput(String(Math.round(mobilService.currentOdometerKm)));
                   setShowOdoModal(true);
                 }}
-                className="rounded-xl border border-neutral-300 px-3 py-2 text-xs font-bold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                className="min-h-[38px] rounded-xl border border-x-border-strong bg-x-bg px-3 py-2 text-xs font-bold text-x-text transition hover:bg-x-hover"
               >
                 {AppStrings.updateOdometerTitle(language)}
               </button>
@@ -265,16 +269,26 @@ export function VehicleDocumentsScreen({
           </div>
 
           {/* Mobil Status Card */}
-          <div className="rounded-2xl border-2 border-black bg-neutral-50 p-4 dark:border-white dark:bg-neutral-950">
-            <div className="flex items-center justify-between">
+          <div
+            className={`rounded-2xl border p-4 ${
+              mobilRemaining <= 0
+                ? 'border-red-500/50 bg-x-surface'
+                : 'border-x-border bg-x-surface'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-extrabold">{AppStrings.mobilStatus(language)}</h3>
-                <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                  {mobilService.mobilBrandGrade} • {isBn ? 'ইন্টারভ্যাল:' : 'Interval:'}{' '}
+                <h3 className="text-sm font-extrabold text-x-text">{AppStrings.mobilStatus(language)}</h3>
+                <p className="text-xs text-x-muted">
+                  {mobilService.mobilBrandGrade} · {isBn ? 'ইন্টারভ্যাল:' : 'Interval:'}{' '}
                   {mobilService.mobilChangeIntervalKm} KM
                 </p>
               </div>
-              <span className="rounded-lg bg-black px-2.5 py-1 text-xs font-extrabold text-white tabular-nums dark:bg-white dark:text-black">
+              <span
+                className={`text-xs font-extrabold tabular-nums ${
+                  mobilRemaining <= 0 ? 'text-red-500' : 'text-x-accent-fg'
+                }`}
+              >
                 {mobilRemaining <= 0
                   ? isBn
                     ? 'পরিবর্তন জরুরি!'
@@ -283,14 +297,16 @@ export function VehicleDocumentsScreen({
               </span>
             </div>
 
-            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-x-toggle-off">
               <div
                 style={{ width: `${mobilProgress}%` }}
-                className="h-full bg-black transition-all dark:bg-white"
+                className={`h-full transition-all ${
+                  mobilRemaining <= 0 ? 'bg-red-500' : 'bg-x-chart-primary'
+                }`}
               />
             </div>
 
-            <div className="mt-2 flex justify-between text-[11px] text-neutral-500 tabular-nums">
+            <div className="mt-2 flex justify-between text-[11px] text-x-muted tabular-nums">
               <span>
                 {isBn ? 'সর্বশেষ পরিবর্তন:' : 'Last Change:'}{' '}
                 {Math.round(mobilService.lastMobilChangeKm)} KM
@@ -308,7 +324,7 @@ export function VehicleDocumentsScreen({
                 setMobilCostInput('');
                 setShowMobilModal(true);
               }}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-black py-3 text-xs font-bold text-white dark:bg-white dark:text-black"
+              className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-x-accent py-3 text-xs font-bold text-white transition hover:bg-x-accent-hover"
             >
               <Droplets className="h-4 w-4" />
               <span>{AppStrings.logMobilChange(language)}</span>
@@ -316,9 +332,9 @@ export function VehicleDocumentsScreen({
           </div>
 
           {/* Parts Checklist */}
-          <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold">
-              <Wrench className="h-4 w-4" />
+          <div className="rounded-2xl border border-x-border bg-x-surface p-4">
+            <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-x-text">
+              <Wrench className="h-4 w-4 text-x-accent-fg" />
               <span>{isBn ? 'অন্যান্য পার্টস চেকআপ' : 'Service Checkpoints'}</span>
             </h3>
             <div className="space-y-2.5">
@@ -353,18 +369,18 @@ export function VehicleDocumentsScreen({
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="flex items-center justify-between rounded-xl border border-neutral-200 p-3 dark:border-neutral-800"
+                  className="flex items-center justify-between rounded-xl border border-x-border bg-x-bg p-3"
                 >
                   <div>
-                    <div className="text-xs font-bold">{item.label}</div>
-                    <div className="text-[11px] text-neutral-500 tabular-nums">
+                    <div className="text-xs font-bold text-x-text">{item.label}</div>
+                    <div className="text-[11px] text-x-muted tabular-nums">
                       {isBn ? 'সর্বশেষ:' : 'Last:'} {Math.round(item.lastKm)} KM
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={item.onMark}
-                    className="rounded-lg border border-neutral-300 px-2.5 py-1 text-[11px] font-bold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                    className="min-h-[34px] rounded-lg border border-x-border-strong bg-x-surface px-2.5 py-1 text-[11px] font-bold text-x-text transition hover:border-x-accent-border hover:text-x-accent-fg"
                   >
                     {isBn ? 'আপডেট' : 'Mark Done'}
                   </button>
@@ -377,42 +393,46 @@ export function VehicleDocumentsScreen({
 
       {/* Edit Document Modal */}
       {editingDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-neutral-300 bg-white p-5 text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
-              <h2 className="text-sm font-bold">{isBn ? 'কাগজের তথ্য আপডেট' : 'Update Document'}</h2>
-              <button type="button" onClick={() => setEditingDoc(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+            <div className="flex items-center justify-between border-b border-x-border pb-3">
+              <h2 className="text-sm font-bold text-x-text">{isBn ? 'কাগজের তথ্য আপডেট' : 'Update Document'}</h2>
+              <button
+                type="button"
+                onClick={() => setEditingDoc(null)}
+                className="rounded-lg p-1 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="mt-4 space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold">
+                <label className="mb-1 block text-xs font-semibold text-x-text">
                   {isBn ? 'ডকুমেন্ট নম্বর' : 'Document Number'}
                 </label>
                 <input
                   type="text"
                   value={docNumberInput}
                   onChange={(e) => setDocNumberInput(e.target.value)}
-                  className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
               <div>
-                <label className="mb-1 flex items-center gap-1 text-xs font-semibold">
-                  <Calendar className="h-3.5 w-3.5" />
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-x-text">
+                  <Calendar className="h-3.5 w-3.5 text-x-accent-fg" />
                   {isBn ? 'মেয়াদ শেষের তারিখ' : 'Expiry Date'}
                 </label>
                 <input
                   type="date"
                   value={docDateInput}
                   onChange={(e) => setDocDateInput(e.target.value)}
-                  className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
               <button
                 type="button"
                 onClick={saveEditDoc}
-                className="w-full rounded-xl bg-black py-2.5 text-sm font-bold text-white dark:bg-white dark:text-black"
+                className="min-h-[42px] w-full rounded-xl bg-x-accent py-2.5 text-sm font-bold text-white transition hover:bg-x-accent-hover"
               >
                 {isBn ? 'সংরক্ষণ করুন' : 'Save'}
               </button>
@@ -423,11 +443,15 @@ export function VehicleDocumentsScreen({
 
       {/* Log Mobil Change Modal */}
       {showMobilModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-neutral-300 bg-white p-5 text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
-              <h2 className="text-sm font-bold">{AppStrings.logMobilChange(language)}</h2>
-              <button type="button" onClick={() => setShowMobilModal(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+            <div className="flex items-center justify-between border-b border-x-border pb-3">
+              <h2 className="text-sm font-bold text-x-text">{AppStrings.logMobilChange(language)}</h2>
+              <button
+                type="button"
+                onClick={() => setShowMobilModal(false)}
+                className="rounded-lg p-1 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -437,21 +461,21 @@ export function VehicleDocumentsScreen({
                 value={mobilKmInput}
                 onChange={(e) => setMobilKmInput(e.target.value)}
                 placeholder={isBn ? 'বর্তমান কিমি (Odometer KM)' : 'Current KM'}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <input
                 type="text"
                 value={mobilBrandInput}
                 onChange={(e) => setMobilBrandInput(e.target.value)}
                 placeholder={isBn ? 'মবিল ব্র্যান্ড ও গ্রেড' : 'Brand & Grade (e.g. 10W-40)'}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <input
                 type="number"
                 value={mobilCostInput}
                 onChange={(e) => setMobilCostInput(e.target.value)}
                 placeholder={isBn ? 'খরচ (৳) - ঐচ্ছিক' : 'Cost (৳) - Optional'}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <button
                 type="button"
@@ -463,7 +487,7 @@ export function VehicleDocumentsScreen({
                   );
                   setShowMobilModal(false);
                 }}
-                className="w-full rounded-xl bg-black py-2.5 text-sm font-bold text-white dark:bg-white dark:text-black"
+                className="min-h-[42px] w-full rounded-xl bg-x-accent py-2.5 text-sm font-bold text-white transition hover:bg-x-accent-hover"
               >
                 {isBn ? 'নিশ্চিত করুন' : 'Save Mobil Change'}
               </button>
@@ -474,11 +498,15 @@ export function VehicleDocumentsScreen({
 
       {/* Update Odometer Modal */}
       {showOdoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-neutral-300 bg-white p-5 text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
-              <h2 className="text-sm font-bold">{AppStrings.updateOdometerTitle(language)}</h2>
-              <button type="button" onClick={() => setShowOdoModal(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+            <div className="flex items-center justify-between border-b border-x-border pb-3">
+              <h2 className="text-sm font-bold text-x-text">{AppStrings.updateOdometerTitle(language)}</h2>
+              <button
+                type="button"
+                onClick={() => setShowOdoModal(false)}
+                className="rounded-lg p-1 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -487,7 +515,7 @@ export function VehicleDocumentsScreen({
                 type="number"
                 value={odoInput}
                 onChange={(e) => setOdoInput(e.target.value)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <button
                 type="button"
@@ -495,7 +523,7 @@ export function VehicleDocumentsScreen({
                   onUpdateOdometer(Number.parseFloat(odoInput) || 0);
                   setShowOdoModal(false);
                 }}
-                className="w-full rounded-xl bg-black py-2.5 text-sm font-bold text-white dark:bg-white dark:text-black"
+                className="min-h-[42px] w-full rounded-xl bg-x-accent py-2.5 text-sm font-bold text-white transition hover:bg-x-accent-hover"
               >
                 {isBn ? 'আপডেট করুন' : 'Update'}
               </button>

@@ -31,6 +31,7 @@ export function exportTripsToCsv(trips: TripEntity[], profile: UserProfile): str
   const filename = `CarHisab_Trips_${stamp}.csv`;
 
   const totalRent = trips.reduce((sum, t) => sum + t.rent, 0);
+  const totalCommission = trips.reduce((sum, t) => sum + (t.driverCommissionAmount || 0), 0);
   const totalGratuity = trips.reduce((sum, t) => sum + t.gratuity, 0);
   const totalMaintenance = trips.reduce((sum, t) => sum + t.maintenanceCost, 0);
   const totalIncome = trips.reduce((sum, t) => sum + t.income, 0);
@@ -47,7 +48,7 @@ export function exportTripsToCsv(trips: TripEntity[], profile: UserProfile): str
   lines.push(`# Total Records: ${trips.length}`);
   lines.push('#');
   lines.push(
-    'Trip ID,Date,Destination / Place,Distance (KM),Rent (BDT),Trip Expense (BDT),Maintenance Cost (BDT),Net Income (BDT),Net Profit (BDT),Notes',
+    'Trip ID,Date,Destination / Place,Distance (KM),Rent (BDT),Driver Comm (%),Driver Comm (BDT),Trip Expense (BDT),Maintenance Cost (BDT),Net Income (BDT),Net Profit (BDT),Notes',
   );
 
   for (const trip of trips) {
@@ -58,6 +59,8 @@ export function exportTripsToCsv(trips: TripEntity[], profile: UserProfile): str
         escapeCsv(trip.place),
         trip.kmDriven.toFixed(1),
         trip.rent.toFixed(2),
+        (trip.driverCommissionPercent || 0).toFixed(2),
+        (trip.driverCommissionAmount || 0).toFixed(2),
         trip.gratuity.toFixed(2),
         trip.maintenanceCost.toFixed(2),
         trip.income.toFixed(2),
@@ -75,6 +78,8 @@ export function exportTripsToCsv(trips: TripEntity[], profile: UserProfile): str
       '',
       `${totalKm.toFixed(1)} KM`,
       totalRent.toFixed(2),
+      totalRent > 0 ? `${((totalCommission / totalRent) * 100).toFixed(1)}%` : '0%',
+      totalCommission.toFixed(2),
       totalGratuity.toFixed(2),
       totalMaintenance.toFixed(2),
       totalIncome.toFixed(2),
@@ -102,10 +107,12 @@ export function exportTripsToPdfPrint(
   title = 'Trip Accounting Statement',
 ): void {
   const totalRent = trips.reduce((sum, t) => sum + t.rent, 0);
+  const totalCommission = trips.reduce((sum, t) => sum + (t.driverCommissionAmount || 0), 0);
   const totalGratuity = trips.reduce((sum, t) => sum + t.gratuity, 0);
   const totalMaintenance = trips.reduce((sum, t) => sum + t.maintenanceCost, 0);
   const totalProfit = trips.reduce((sum, t) => sum + t.profit, 0);
   const totalKm = trips.reduce((sum, t) => sum + t.kmDriven, 0);
+  const avgCommPct = totalRent > 0 ? ((totalCommission / totalRent) * 100).toFixed(1) : '0.0';
 
   const rowsHtml = trips
     .map(
@@ -116,6 +123,7 @@ export function exportTripsToPdfPrint(
         <td><strong>${escapeHtml(trip.place)}</strong>${trip.description ? `<div class="note">${escapeHtml(trip.description)}</div>` : ''}</td>
         <td class="num">${trip.kmDriven > 0 ? trip.kmDriven.toFixed(1) : '-'}</td>
         <td class="num">৳${Math.round(trip.rent).toLocaleString('en-US')}</td>
+        <td class="num">${(trip.driverCommissionPercent || 0) > 0 ? `${trip.driverCommissionPercent}% (৳${Math.round(trip.driverCommissionAmount || 0).toLocaleString('en-US')})` : '-'}</td>
         <td class="num">৳${Math.round(trip.gratuity).toLocaleString('en-US')}</td>
         <td class="num">৳${Math.round(trip.maintenanceCost).toLocaleString('en-US')}</td>
         <td class="num"><strong>${trip.profit < 0 ? '-' : ''}৳${Math.abs(Math.round(trip.profit)).toLocaleString('en-US')}</strong></td>
@@ -137,11 +145,11 @@ export function exportTripsToPdfPrint(
   .banner p { margin: 4px 0 0; font-size: 10px; color: #d4d4d4; }
   .meta { border: 1px solid #000; border-radius: 6px; padding: 12px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
   .meta strong { display: block; font-size: 10px; text-transform: uppercase; color: #525252; margin-bottom: 2px; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
-  .kpi { border: 1px solid #d4d4d4; border-radius: 6px; padding: 10px 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px; }
+  .kpi { border: 1px solid #d4d4d4; border-radius: 6px; padding: 10px 10px; }
   .kpi.highlight { border: 2px solid #000; background: #f5f5f5; }
-  .kpi .lbl { font-size: 10px; font-weight: 700; color: #525252; text-transform: uppercase; }
-  .kpi .val { font-size: 16px; font-weight: 800; margin-top: 4px; }
+  .kpi .lbl { font-size: 9px; font-weight: 700; color: #525252; text-transform: uppercase; }
+  .kpi .val { font-size: 15px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; }
   th { background: #000; color: #fff; font-size: 10px; text-transform: uppercase; text-align: left; padding: 8px 6px; }
   td { border-bottom: 1px solid #e5e5e5; padding: 7px 6px; vertical-align: top; }
@@ -172,6 +180,7 @@ export function exportTripsToPdfPrint(
 
   <div class="kpis">
     <div class="kpi"><div class="lbl">Gross Rent</div><div class="val">৳${Math.round(totalRent).toLocaleString('en-US')}</div></div>
+    <div class="kpi"><div class="lbl">Driver Comm (${avgCommPct}%)</div><div class="val">৳${Math.round(totalCommission).toLocaleString('en-US')}</div></div>
     <div class="kpi"><div class="lbl">Trip Expense</div><div class="val">৳${Math.round(totalGratuity).toLocaleString('en-US')}</div></div>
     <div class="kpi"><div class="lbl">Maintenance</div><div class="val">৳${Math.round(totalMaintenance).toLocaleString('en-US')}</div></div>
     <div class="kpi highlight"><div class="lbl">Net Profit</div><div class="val">${totalProfit < 0 ? '-' : ''}৳${Math.abs(Math.round(totalProfit)).toLocaleString('en-US')}</div></div>
@@ -185,6 +194,7 @@ export function exportTripsToPdfPrint(
         <th>Destination / Route</th>
         <th class="num">KM</th>
         <th class="num">Rent (৳)</th>
+        <th class="num">Driver Comm</th>
         <th class="num">Trip Exp (৳)</th>
         <th class="num">Maint (৳)</th>
         <th class="num">Profit (৳)</th>
@@ -196,6 +206,7 @@ export function exportTripsToPdfPrint(
         <td colspan="3">TOTAL</td>
         <td class="num">${totalKm.toFixed(1)}</td>
         <td class="num">৳${Math.round(totalRent).toLocaleString('en-US')}</td>
+        <td class="num">৳${Math.round(totalCommission).toLocaleString('en-US')}</td>
         <td class="num">৳${Math.round(totalGratuity).toLocaleString('en-US')}</td>
         <td class="num">৳${Math.round(totalMaintenance).toLocaleString('en-US')}</td>
         <td class="num">${totalProfit < 0 ? '-' : ''}৳${Math.abs(Math.round(totalProfit)).toLocaleString('en-US')}</td>

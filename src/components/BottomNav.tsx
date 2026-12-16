@@ -32,7 +32,7 @@ export function BottomNav({
   return (
     <nav
       aria-label="Primary Navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-neutral-200 bg-white/95 backdrop-blur-md dark:border-neutral-800 dark:bg-black/95"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-x-border bg-x-bg/95 backdrop-blur-md"
     >
       <div className="mx-auto flex max-w-4xl items-center justify-around gap-1 px-1.5 py-1.5">
         {items.map(({ screen, label, icon: Icon }) => {
@@ -45,8 +45,8 @@ export function BottomNav({
               onClick={() => onNavigate(screen)}
               className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition-colors ${
                 active
-                  ? 'bg-black text-white dark:bg-white dark:text-black'
-                  : 'text-neutral-600 hover:bg-neutral-100 hover:text-black dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-white'
+                  ? 'bg-x-accent-soft text-x-accent-fg'
+                  : 'text-x-muted hover:bg-x-hover hover:text-x-text'
               }`}
             >
               <span className="relative">
@@ -54,7 +54,7 @@ export function BottomNav({
                 {showLiveDot && (
                   <span
                     aria-label="Drive Mode Active"
-                    className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-black"
+                    className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-x-bg"
                   />
                 )}
               </span>

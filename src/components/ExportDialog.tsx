@@ -51,19 +51,20 @@ export function ExportDialog({
         : filteredTrips;
 
   const totalRent = targetTrips.reduce((s, t) => s + t.rent, 0);
+  const totalCommission = targetTrips.reduce((s, t) => s + (t.driverCommissionAmount || 0), 0);
   const totalProfit = targetTrips.reduce((s, t) => s + t.profit, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-neutral-300 bg-white p-5 text-black shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+        <div className="flex items-center justify-between border-b border-x-border pb-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-300 bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-x-accent-border/40 bg-x-accent-soft text-x-accent-fg">
               <Share2 className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-bold">{AppStrings.exportTitle(language)}</h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              <p className="text-xs text-x-muted">
                 {isBn ? 'অ্যাকাউন্টিং ও অডিট রিপোর্ট' : 'Accounting & Audit Records'}
               </p>
             </div>
@@ -71,19 +72,19 @@ export function ExportDialog({
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900"
+            className="rounded-lg p-1.5 text-x-muted transition hover:bg-x-hover hover:text-x-text"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="mt-4 space-y-4">
-          <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+          <p className="text-xs leading-relaxed text-x-muted">
             {AppStrings.exportSubtitle(language)}
           </p>
 
           <div>
-            <div className="mb-2 text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+            <div className="mb-2 text-xs font-bold uppercase tracking-wider text-x-muted">
               {AppStrings.exportFormatLabel(language)}
             </div>
             <div className="space-y-2.5">
@@ -92,21 +93,33 @@ export function ExportDialog({
                 onClick={() => setSelectedFormat('PDF')}
                 className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
                   selectedFormat === 'PDF'
-                    ? 'border-black bg-neutral-100 dark:border-white dark:bg-neutral-900'
-                    : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600'
+                    ? 'border-x-accent-border bg-x-accent-soft'
+                    : 'border-x-border bg-x-surface hover:border-x-border-strong'
                 }`}
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black text-white dark:bg-white dark:text-black">
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                    selectedFormat === 'PDF'
+                      ? 'bg-x-accent text-white'
+                      : 'border border-x-border-strong bg-x-bg text-x-text'
+                  }`}
+                >
                   <FileText className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold">{AppStrings.exportPdf(language)}</span>
-                    <span className="rounded bg-black px-1.5 py-0.5 text-[10px] font-bold text-white dark:bg-white dark:text-black">
+                    <span className="text-sm font-bold text-x-text">{AppStrings.exportPdf(language)}</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        selectedFormat === 'PDF'
+                          ? 'bg-x-accent text-white'
+                          : 'border border-x-border-strong text-x-muted'
+                      }`}
+                    >
                       PDF
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  <p className="mt-0.5 text-[11px] text-x-muted">
                     {AppStrings.exportPdfSub(language)}
                   </p>
                 </div>
@@ -117,21 +130,33 @@ export function ExportDialog({
                 onClick={() => setSelectedFormat('CSV')}
                 className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
                   selectedFormat === 'CSV'
-                    ? 'border-black bg-neutral-100 dark:border-white dark:bg-neutral-900'
-                    : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600'
+                    ? 'border-x-accent-border bg-x-accent-soft'
+                    : 'border-x-border bg-x-surface hover:border-x-border-strong'
                 }`}
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-neutral-300 bg-white text-black dark:border-neutral-700 dark:bg-black dark:text-white">
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                    selectedFormat === 'CSV'
+                      ? 'bg-x-accent text-white'
+                      : 'border border-x-border-strong bg-x-bg text-x-text'
+                  }`}
+                >
                   <FileSpreadsheet className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold">{AppStrings.exportCsv(language)}</span>
-                    <span className="rounded border border-neutral-400 px-1.5 py-0.5 text-[10px] font-bold">
+                    <span className="text-sm font-bold text-x-text">{AppStrings.exportCsv(language)}</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        selectedFormat === 'CSV'
+                          ? 'bg-x-accent text-white'
+                          : 'border border-x-border-strong text-x-muted'
+                      }`}
+                    >
                       CSV
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  <p className="mt-0.5 text-[11px] text-x-muted">
                     {AppStrings.exportCsvSub(language)}
                   </p>
                 </div>
@@ -140,17 +165,17 @@ export function ExportDialog({
           </div>
 
           <div>
-            <div className="mb-2 text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+            <div className="mb-2 text-xs font-bold uppercase tracking-wider text-x-muted">
               {AppStrings.exportScopeLabel(language)}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedScope('CURRENT_MONTH')}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                   selectedScope === 'CURRENT_MONTH'
-                    ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                    : 'border-neutral-300 text-neutral-700 dark:border-neutral-800 dark:text-neutral-300'
+                    ? 'border-x-accent-border bg-x-accent text-white'
+                    : 'border-x-border-strong bg-x-surface text-x-text hover:bg-x-hover'
                 }`}
               >
                 {selectedScope === 'CURRENT_MONTH' && <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -163,10 +188,10 @@ export function ExportDialog({
               <button
                 type="button"
                 onClick={() => setSelectedScope('ALL')}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                   selectedScope === 'ALL'
-                    ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                    : 'border-neutral-300 text-neutral-700 dark:border-neutral-800 dark:text-neutral-300'
+                    ? 'border-x-accent-border bg-x-accent text-white'
+                    : 'border-x-border-strong bg-x-surface text-x-text hover:bg-x-hover'
                 }`}
               >
                 {selectedScope === 'ALL' && <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -179,10 +204,10 @@ export function ExportDialog({
               <button
                 type="button"
                 onClick={() => setSelectedScope('FILTERED')}
-                className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                className={`mt-2 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                   selectedScope === 'FILTERED'
-                    ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                    : 'border-neutral-300 text-neutral-700 dark:border-neutral-800 dark:text-neutral-300'
+                    ? 'border-x-accent-border bg-x-accent text-white'
+                    : 'border-x-border-strong bg-x-surface text-x-text hover:bg-x-hover'
                 }`}
               >
                 {selectedScope === 'FILTERED' && <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -191,26 +216,38 @@ export function ExportDialog({
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-x-border bg-x-surface p-3 sm:grid-cols-4">
             <div>
-              <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
+              <div className="text-[10px] text-x-muted">
                 {isBn ? 'নির্বাচিত ট্রিপ' : 'Selected'}
               </div>
-              <div className="text-sm font-bold tabular-nums">
+              <div className="text-sm font-bold text-x-text tabular-nums">
                 {targetTrips.length} {isBn ? 'টি' : 'trips'}
               </div>
             </div>
             <div>
-              <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
+              <div className="text-[10px] text-x-muted">
                 {isBn ? 'মোট ভাড়া' : 'Total Rent'}
               </div>
-              <div className="text-sm font-bold tabular-nums">{formatTaka(totalRent)}</div>
+              <div className="text-sm font-bold text-x-text tabular-nums">{formatTaka(totalRent)}</div>
             </div>
             <div>
-              <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
+              <div className="text-[10px] text-x-muted">
+                {isBn ? 'ড্রাইভার কমিশন' : 'Commission'}
+              </div>
+              <div className="text-sm font-bold text-x-text tabular-nums">{formatTaka(totalCommission)}</div>
+            </div>
+            <div>
+              <div className="text-[10px] text-x-muted">
                 {isBn ? 'মোট লাভ' : 'Net Profit'}
               </div>
-              <div className="text-sm font-extrabold tabular-nums">{formatTaka(totalProfit)}</div>
+              <div
+                className={`text-sm font-extrabold tabular-nums ${
+                  totalProfit >= 0 ? 'text-emerald-500' : 'text-red-500'
+                }`}
+              >
+                {formatTaka(totalProfit)}
+              </div>
             </div>
           </div>
         </div>
@@ -219,7 +256,7 @@ export function ExportDialog({
           <button
             type="button"
             onClick={onDismiss}
-            className="flex-1 rounded-xl border border-neutral-300 py-2.5 text-sm font-semibold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+            className="min-h-[40px] flex-1 rounded-xl border border-x-border-strong bg-x-bg py-2.5 text-sm font-semibold text-x-text transition hover:bg-x-hover"
           >
             {isBn ? 'বাতিল' : 'Cancel'}
           </button>
@@ -230,7 +267,7 @@ export function ExportDialog({
               onPerformExport(selectedFormat, targetTrips);
               onDismiss();
             }}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-black py-2.5 text-sm font-bold text-white hover:bg-neutral-800 disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+            className="flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl bg-x-accent py-2.5 text-sm font-bold text-white transition hover:bg-x-accent-hover disabled:bg-x-toggle-off disabled:text-x-muted"
           >
             <FileDown className="h-4 w-4" />
             {AppStrings.exportBtn(language)}

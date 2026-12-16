@@ -250,6 +250,10 @@ export const AppStrings = {
   passengerPhoneLabel: (lang: AppLanguage) =>
     lang === 'BANGLA' ? 'যাত্রীর মোবাইল নম্বর (ঐচ্ছিক)' : 'Passenger Phone (Optional)',
   rentLabel: (lang: AppLanguage) => (lang === 'BANGLA' ? 'ভাড়া (Rent)' : 'Rent'),
+  driverCommissionLabel: (lang: AppLanguage) =>
+    lang === 'BANGLA' ? 'ড্রাইভার কমিশন (%)' : 'Driver Commission (%)',
+  driverCommissionAmountLabel: (lang: AppLanguage) =>
+    lang === 'BANGLA' ? 'কমিশনের পরিমাণ' : 'Commission Amount',
   gratuityLabel: (lang: AppLanguage) => (lang === 'BANGLA' ? 'ট্রিপ খরচ' : 'Trip Expense'),
   maintenanceLabel: (lang: AppLanguage) =>
     lang === 'BANGLA' ? 'মেইনটেন্যান্স / সার্ভিস খরচ (৳)' : 'Maintenance / Service Cost (৳)',
@@ -263,7 +267,9 @@ export const AppStrings = {
   liveCalculation: (lang: AppLanguage) =>
     lang === 'BANGLA' ? 'রিয়েল-টাইম হিসাব' : 'Real-time Calculation',
   formulaIncome: (lang: AppLanguage) =>
-    lang === 'BANGLA' ? 'আয় = ভাড়া − ট্রিপ খরচ' : 'Income = Rent − Trip Expense',
+    lang === 'BANGLA'
+      ? 'আয় = ভাড়া − কমিশন − ট্রিপ খরচ'
+      : 'Income = Rent − Commission − Trip Expense',
   formulaProfit: (lang: AppLanguage) =>
     lang === 'BANGLA' ? 'লাভ = আয় − মেইনটেন্যান্স খরচ' : 'Profit = Income − Maintenance Cost',
   calculatedIncome: (lang: AppLanguage) => (lang === 'BANGLA' ? 'মোট আয় (Income)' : 'Net Income'),
@@ -395,6 +401,8 @@ export const AppStrings = {
   peakDayLabel: (lang: AppLanguage) => (lang === 'BANGLA' ? 'শীর্ষ আয়ের দিন' : 'Peak Day'),
   avgProfitPerTripLabel: (lang: AppLanguage) => (lang === 'BANGLA' ? 'গড় লাভ / ট্রিপ' : 'Avg Profit/Trip'),
   maintenanceExpense: (lang: AppLanguage) => (lang === 'BANGLA' ? 'রক্ষণাবেক্ষণ ও তেল' : 'Maintenance & Fuel'),
+  driverCommissionExpense: (lang: AppLanguage) =>
+    lang === 'BANGLA' ? 'ড্রাইভার কমিশন' : 'Driver Commission',
   gratuityExpense: (lang: AppLanguage) => (lang === 'BANGLA' ? 'ট্রিপ খরচ' : 'Trip Expense'),
   netProfitShare: (lang: AppLanguage) => (lang === 'BANGLA' ? 'নীট মুনাফা' : 'Net Profit'),
   noTripsThisMonth: (lang: AppLanguage) =>

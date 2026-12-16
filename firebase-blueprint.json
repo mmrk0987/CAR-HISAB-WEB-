@@ -180,6 +180,14 @@
         "rent": {
           "type": "number"
         },
+        "driverCommissionPercent": {
+          "type": "number",
+          "description": "Driver commission percentage (0 to 100) deducted from trip rent."
+        },
+        "driverCommissionAmount": {
+          "type": "number",
+          "description": "Calculated driver commission payout in Taka deducted from trip rent."
+        },
         "gratuity": {
           "type": "number"
         },
@@ -632,6 +640,104 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AdminUserBackup": {
+      "title": "AdminUserBackup",
+      "description": "Admin-only native Firestore cloud snapshot of a driver's operational records for one-click backup and restore.",
+      "type": "object",
+      "properties": {
+        "backupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Verified Admin UID who created the snapshot."
+        },
+        "targetUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target driver UID whose records are captured."
+        },
+        "targetUserName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetUserUniqueKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "version": {
+          "type": "integer"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "counts": {
+          "type": "object"
+        },
+        "profile": {
+          "type": "object"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["BANGLA", "ENGLISH", "HINDI", "TAMIL", "URDU"]
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["DARK", "LIGHT", "SYSTEM"]
+        },
+        "trips": {
+          "type": "array"
+        },
+        "bookings": {
+          "type": "array"
+        },
+        "documents": {
+          "type": "object"
+        },
+        "mobilService": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "backupId",
+        "ownerId",
+        "targetUserId",
+        "targetUserName",
+        "targetUserUniqueKey",
+        "label",
+        "version",
+        "createdByEmail",
+        "counts",
+        "profile",
+        "language",
+        "themeMode",
+        "trips",
+        "bookings",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -666,6 +772,10 @@
     "/users/{userId}/profileAvatar/{avatarId}": {
       "schema": { "$ref": "#/entities/ProfileAvatar" },
       "description": "Compressed custom avatar Data URL and source mode (avatarId = 'current')."
+    },
+    "/adminBackups/{backupId}": {
+      "schema": { "$ref": "#/entities/AdminUserBackup" },
+      "description": "Admin-only cloud backup snapshots keyed by backupId and tagged with targetUserId."
     }
   }
 }

@@ -36,6 +36,7 @@ interface BookingsScreenProps {
     gratuity: number,
     maintenanceCost: number,
     kmDriven: number,
+    commissionPercent: number,
   ) => void;
   onToast: (msg: string) => void;
   onBack: () => void;
@@ -68,6 +69,7 @@ export function BookingsScreen({
   const [notes, setNotes] = useState('');
 
   // Convert Modal state
+  const [convCommissionPct, setConvCommissionPct] = useState('');
   const [convGratuity, setConvGratuity] = useState('');
   const [convMaint, setConvMaint] = useState('');
   const [convKm, setConvKm] = useState('');
@@ -97,6 +99,13 @@ export function BookingsScreen({
     }
   };
 
+  const statusColorClass = (status: BookingStatus) => {
+    if (status === 'COMPLETED') return 'text-emerald-500';
+    if (status === 'CANCELLED') return 'text-red-500';
+    if (status === 'CONFIRMED') return 'text-x-accent-fg';
+    return 'text-amber-500';
+  };
+
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4">
       <div className="flex items-center justify-between gap-2">
@@ -104,16 +113,16 @@ export function BookingsScreen({
           <button
             type="button"
             onClick={onBack}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-x-border-strong bg-x-surface text-x-text transition hover:bg-x-hover"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <h1 className="text-lg font-extrabold">{AppStrings.bookingsTitle(language)}</h1>
+          <h1 className="text-lg font-extrabold text-x-text">{AppStrings.bookingsTitle(language)}</h1>
         </div>
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-black px-3.5 py-2 text-xs font-bold text-white dark:bg-white dark:text-black"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-x-accent px-3.5 py-2 text-xs font-bold text-white transition hover:bg-x-accent-hover"
         >
           <Plus className="h-4 w-4" />
           <span>{isBn ? 'নতুন বুকিং' : 'New Booking'}</span>
@@ -121,7 +130,7 @@ export function BookingsScreen({
       </div>
 
       {/* Filter Tabs */}
-      <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-x-border bg-x-surface p-1">
         {(
           [
             ['UPCOMING', isBn ? 'আসন্ন' : 'Upcoming'],
@@ -134,10 +143,10 @@ export function BookingsScreen({
             key={key}
             type="button"
             onClick={() => setFilterTab(key)}
-            className={`rounded-lg py-1.5 text-xs font-bold transition ${
+            className={`min-h-[36px] rounded-lg py-1.5 text-xs font-bold transition ${
               filterTab === key
-                ? 'bg-black text-white dark:bg-white dark:text-black'
-                : 'text-neutral-600 dark:text-neutral-400'
+                ? 'bg-x-accent text-white'
+                : 'text-x-muted hover:text-x-text'
             }`}
           >
             {label}
@@ -147,9 +156,9 @@ export function BookingsScreen({
 
       {/* Booking Cards */}
       {filteredBookings.length === 0 ? (
-        <div className="rounded-2xl border border-neutral-200 bg-neutral-50 py-14 text-center dark:border-neutral-800 dark:bg-neutral-950">
-          <Calendar className="mx-auto h-10 w-10 text-neutral-400" />
-          <p className="mt-3 text-sm font-bold">
+        <div className="rounded-2xl border border-x-border bg-x-surface py-14 text-center">
+          <Calendar className="mx-auto h-10 w-10 text-x-muted" />
+          <p className="mt-3 text-sm font-bold text-x-text">
             {isBn ? 'কোনো বুকিং পাওয়া যায়নি' : 'No bookings found'}
           </p>
         </div>
@@ -158,17 +167,17 @@ export function BookingsScreen({
           {filteredBookings.map((b) => (
             <div
               key={b.id}
-              className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950"
+              className="rounded-2xl border border-x-border bg-x-surface p-4"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-extrabold">{b.passengerName}</h3>
-                    <span className="rounded border border-neutral-400 px-1.5 py-0.5 text-[10px] font-bold">
-                      {b.status}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-extrabold text-x-text">{b.passengerName}</h3>
+                    <span className={`text-[11px] font-bold ${statusColorClass(b.status)}`}>
+                      · {b.status}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-x-muted">
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5" />
                       {b.tripDateString}
@@ -183,7 +192,7 @@ export function BookingsScreen({
                 <select
                   value={b.status}
                   onChange={(e) => onUpdateStatus(b.id, e.target.value as BookingStatus)}
-                  className="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-[11px] font-bold dark:border-neutral-700 dark:bg-neutral-900"
+                  className="rounded-lg border border-x-border-strong bg-x-bg px-2.5 py-1.5 text-[11px] font-bold text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 >
                   <option value="CONFIRMED">CONFIRMED</option>
                   <option value="PENDING">PENDING</option>
@@ -192,29 +201,31 @@ export function BookingsScreen({
                 </select>
               </div>
 
-              <div className="mt-2.5 flex items-center gap-1.5 text-xs font-semibold">
-                <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <div className="mt-2.5 flex items-center gap-1.5 text-xs font-semibold text-x-text">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-x-accent-fg" />
                 <span>
                   {b.pickupLocation} → {b.dropLocation}
                 </span>
               </div>
 
               {b.notes && (
-                <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">{b.notes}</p>
+                <p className="mt-1.5 text-xs text-x-muted">{b.notes}</p>
               )}
 
-              <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5 text-center dark:border-neutral-800 dark:bg-neutral-900">
+              <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-x-border bg-x-bg p-2.5 text-center">
                 <div>
-                  <div className="text-[10px] text-neutral-500">{isBn ? 'মোট ভাড়া' : 'Fare'}</div>
-                  <div className="text-xs font-extrabold tabular-nums">{formatTaka(b.totalFare)}</div>
+                  <div className="text-[10px] text-x-muted">{isBn ? 'মোট ভাড়া' : 'Fare'}</div>
+                  <div className="text-xs font-extrabold text-x-text tabular-nums">{formatTaka(b.totalFare)}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-neutral-500">{isBn ? 'অগ্রিম' : 'Advance'}</div>
-                  <div className="text-xs font-extrabold tabular-nums">{formatTaka(b.advancePaid)}</div>
+                  <div className="text-[10px] text-x-muted">{isBn ? 'অগ্রিম' : 'Advance'}</div>
+                  <div className="text-xs font-extrabold text-x-text tabular-nums">{formatTaka(b.advancePaid)}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-neutral-500">{isBn ? 'বাকি' : 'Due'}</div>
-                  <div className="text-xs font-extrabold tabular-nums">{formatTaka(b.dueFare)}</div>
+                  <div className="text-[10px] text-x-muted">{isBn ? 'বাকি' : 'Due'}</div>
+                  <div className={`text-xs font-extrabold tabular-nums ${b.dueFare > 0 ? 'text-amber-500' : 'text-x-text'}`}>
+                    {formatTaka(b.dueFare)}
+                  </div>
                 </div>
               </div>
 
@@ -222,7 +233,7 @@ export function BookingsScreen({
                 {b.passengerPhone && (
                   <a
                     href={`tel:${b.passengerPhone}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-x-border-strong bg-x-bg px-3 py-1.5 text-xs font-bold text-x-accent-fg transition hover:bg-x-hover"
                   >
                     <Phone className="h-3.5 w-3.5" />
                     <span>{isBn ? 'কল' : 'Call'}</span>
@@ -231,9 +242,9 @@ export function BookingsScreen({
                 <button
                   type="button"
                   onClick={() => handleCopyBookingText(b)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-x-border-strong bg-x-bg px-3 py-1.5 text-xs font-bold text-x-text transition hover:bg-x-hover"
                 >
-                  <Copy className="h-3.5 w-3.5" />
+                  <Copy className="h-3.5 w-3.5 text-x-accent-fg" />
                   <span>{isBn ? 'কপি মেসেজ' : 'Copy Info'}</span>
                 </button>
                 {b.status !== 'COMPLETED' && (
@@ -245,7 +256,7 @@ export function BookingsScreen({
                       setConvKm('');
                       setConvertTarget(b);
                     }}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-black px-3 py-1.5 text-xs font-bold text-white dark:bg-white dark:text-black"
+                    className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl bg-x-accent px-3 py-1.5 text-xs font-bold text-white transition hover:bg-x-accent-hover"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>{AppStrings.completeAndAddTrip(language)}</span>
@@ -254,7 +265,7 @@ export function BookingsScreen({
                 <button
                   type="button"
                   onClick={() => onDeleteBooking(b.id)}
-                  className="rounded-xl border border-neutral-300 p-1.5 text-neutral-500 hover:text-black dark:border-neutral-700 dark:hover:text-white"
+                  className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-x-border-strong bg-x-bg p-1.5 text-x-muted transition hover:border-red-500/50 hover:text-red-500"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -266,11 +277,15 @@ export function BookingsScreen({
 
       {/* Add Booking Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-neutral-300 bg-white p-5 text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
-              <h2 className="text-base font-bold">{AppStrings.addBookingTitle(language)}</h2>
-              <button type="button" onClick={() => setShowAddModal(false)} className="rounded-lg p-1">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+            <div className="flex items-center justify-between border-b border-x-border pb-3">
+              <h2 className="text-base font-bold text-x-text">{AppStrings.addBookingTitle(language)}</h2>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="rounded-lg p-1 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -307,13 +322,13 @@ export function BookingsScreen({
                   value={passengerName}
                   onChange={(e) => setPassengerName(e.target.value)}
                   placeholder={AppStrings.passengerName(language)}
-                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
                 <input
                   value={passengerPhone}
                   onChange={(e) => setPassengerPhone(e.target.value)}
                   placeholder={AppStrings.passengerPhone(language)}
-                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
               <input
@@ -321,27 +336,27 @@ export function BookingsScreen({
                 value={pickupLocation}
                 onChange={(e) => setPickupLocation(e.target.value)}
                 placeholder={AppStrings.pickupPoint(language)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <input
                 required
                 value={dropLocation}
                 onChange={(e) => setDropLocation(e.target.value)}
                 placeholder={AppStrings.destinationPoint(language)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <div className="grid grid-cols-2 gap-2.5">
                 <input
                   type="date"
                   value={tripDateStr}
                   onChange={(e) => setTripDateStr(e.target.value)}
-                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
                 <input
                   value={tripTimeStr}
                   onChange={(e) => setTripTimeStr(e.target.value)}
                   placeholder="08:00 AM"
-                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2.5">
@@ -350,14 +365,14 @@ export function BookingsScreen({
                   value={totalFare}
                   onChange={(e) => setTotalFare(e.target.value)}
                   placeholder={AppStrings.totalFareLabel(language)}
-                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                  className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
                 <input
                   type="number"
                   value={advancePaid}
                   onChange={(e) => setAdvancePaid(e.target.value)}
                   placeholder={AppStrings.advancePaidLabel(language)}
-                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                  className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
               <textarea
@@ -365,11 +380,11 @@ export function BookingsScreen({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={isBn ? 'বিশেষ নোট (ঐচ্ছিক)' : 'Notes (Optional)'}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <button
                 type="submit"
-                className="w-full rounded-xl bg-black py-2.5 text-sm font-bold text-white dark:bg-white dark:text-black"
+                className="min-h-[44px] w-full rounded-xl bg-x-accent py-2.5 text-sm font-bold text-white transition hover:bg-x-accent-hover"
               >
                 {isBn ? 'বুকিং সংরক্ষণ করুন' : 'Save Booking'}
               </button>
@@ -380,41 +395,51 @@ export function BookingsScreen({
 
       {/* Convert to Trip Modal */}
       {convertTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-neutral-300 bg-white p-5 text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-            <h2 className="text-base font-bold">{AppStrings.completeAndAddTrip(language)}</h2>
-            <p className="mt-1 text-xs text-neutral-500">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+            <h2 className="text-base font-bold text-x-text">{AppStrings.completeAndAddTrip(language)}</h2>
+            <p className="mt-1 text-xs text-x-muted">
               {convertTarget.pickupLocation} → {convertTarget.dropLocation} (
               {formatTaka(convertTarget.totalFare)})
             </p>
             <div className="mt-4 space-y-2.5">
               <input
                 type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={convCommissionPct}
+                onChange={(e) => setConvCommissionPct(e.target.value)}
+                placeholder={isBn ? 'ড্রাইভার কমিশন (%)' : 'Driver Commission (%)'}
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+              />
+              <input
+                type="number"
                 value={convGratuity}
                 onChange={(e) => setConvGratuity(e.target.value)}
                 placeholder={isBn ? 'ট্রিপ খরচ (৳)' : 'Trip Expense (৳)'}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <input
                 type="number"
                 value={convMaint}
                 onChange={(e) => setConvMaint(e.target.value)}
                 placeholder={isBn ? 'মেইনটেনেন্স খরচ (৳)' : 'Maintenance Cost (৳)'}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <input
                 type="number"
                 value={convKm}
                 onChange={(e) => setConvKm(e.target.value)}
                 placeholder={isBn ? 'দূরত্ব (KM)' : 'Distance (KM)'}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
             <div className="mt-4 flex gap-2.5">
               <button
                 type="button"
                 onClick={() => setConvertTarget(null)}
-                className="flex-1 rounded-xl border border-neutral-300 py-2 text-xs font-bold dark:border-neutral-700"
+                className="min-h-[42px] flex-1 rounded-xl border border-x-border-strong bg-x-surface py-2 text-xs font-bold text-x-text transition hover:bg-x-hover"
               >
                 {isBn ? 'বাতিল' : 'Cancel'}
               </button>
@@ -426,10 +451,15 @@ export function BookingsScreen({
                     Number.parseFloat(convGratuity) || 0,
                     Number.parseFloat(convMaint) || 0,
                     Number.parseFloat(convKm) || 0,
+                    Number.parseFloat(convCommissionPct) || 0,
                   );
+                  setConvCommissionPct('');
+                  setConvGratuity('');
+                  setConvMaint('');
+                  setConvKm('');
                   setConvertTarget(null);
                 }}
-                className="flex-1 rounded-xl bg-black py-2 text-xs font-bold text-white dark:bg-white dark:text-black"
+                className="min-h-[42px] flex-1 rounded-xl bg-x-accent py-2 text-xs font-bold text-white transition hover:bg-x-accent-hover"
               >
                 {isBn ? 'নিশ্চিত করুন' : 'Convert'}
               </button>

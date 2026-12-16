@@ -69,31 +69,41 @@ export function SubscriptionScreen({
           <button
             type="button"
             onClick={onBack}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-x-border-strong bg-x-surface text-x-text transition hover:bg-x-hover"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
-            <h1 className="text-lg font-extrabold">{AppStrings.subscriptionTitle(language)}</h1>
-            <p className="text-[11px] text-neutral-500">MMRK Car Hisab Premium</p>
+            <h1 className="text-lg font-extrabold text-x-text">{AppStrings.subscriptionTitle(language)}</h1>
+            <p className="text-[11px] text-x-muted">MMRK Car Hisab Premium</p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={onToggleStatusDemo}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs font-bold dark:border-neutral-700"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-x-border-strong bg-x-surface px-3 py-1.5 text-xs font-bold text-x-text transition hover:bg-x-hover"
         >
-          <ArrowLeftRight className="h-3.5 w-3.5" />
+          <ArrowLeftRight className="h-3.5 w-3.5 text-x-accent-fg" />
           <span>{isBn ? 'স্ট্যাটাস টেস্ট' : 'Test Status'}</span>
         </button>
       </div>
 
       {/* Status Card */}
-      <div className="rounded-2xl border-2 border-black bg-neutral-50 p-5 dark:border-white dark:bg-neutral-950">
+      <div
+        className={`rounded-2xl border p-5 ${
+          isFreeTrialActive
+            ? 'border-x-accent-border/40 bg-x-surface'
+            : 'border-amber-500/40 bg-amber-500/5'
+        }`}
+      >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-black text-white dark:bg-white dark:text-black">
+            <div
+              className={`flex h-11 w-11 items-center justify-center rounded-full text-white ${
+                isFreeTrialActive ? 'bg-x-accent' : 'bg-amber-500'
+              }`}
+            >
               {isFreeTrialActive ? (
                 <Star className="h-5 w-5" />
               ) : (
@@ -101,19 +111,19 @@ export function SubscriptionScreen({
               )}
             </div>
             <div>
-              <div className="text-[11px] text-neutral-500">{AppStrings.subStatus(language)}</div>
-              <div className="text-sm font-extrabold">
+              <div className="text-[11px] text-x-muted">{AppStrings.subStatus(language)}</div>
+              <div className="text-sm font-extrabold text-x-text">
                 {isFreeTrialActive
                   ? AppStrings.freeTrialStatus(language)
                   : AppStrings.expiredStatus(language)}
               </div>
             </div>
           </div>
-          <span className="rounded-lg border border-neutral-300 px-2.5 py-1 text-xs font-bold dark:border-neutral-700">
+          <span className="font-mono text-xs font-bold text-x-muted">
             ID: {userUniqueId}
           </span>
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+        <p className="mt-3 text-xs leading-relaxed text-x-muted">
           {isFreeTrialActive
             ? isBn
               ? `আপনার একাউন্টে ${currentPlanName} সক্রিয় রয়েছে। মেয়াদ: ${formatDateDdMmmYyyy(expiryDateMillis)} পর্যন্ত।`
@@ -126,7 +136,7 @@ export function SubscriptionScreen({
 
       {/* Packages */}
       <div>
-        <h2 className="mb-2.5 text-sm font-extrabold">{AppStrings.packagesSectionTitle(language)}</h2>
+        <h2 className="mb-2.5 text-sm font-extrabold text-x-text">{AppStrings.packagesSectionTitle(language)}</h2>
         <div className="space-y-2.5">
           {[
             {
@@ -155,35 +165,41 @@ export function SubscriptionScreen({
               key={pkg.title}
               className={`flex items-center justify-between gap-3 rounded-2xl border p-4 ${
                 pkg.featured
-                  ? 'border-2 border-black bg-neutral-100 dark:border-white dark:bg-neutral-900'
-                  : 'border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950'
+                  ? 'border-2 border-x-accent-border bg-x-accent-soft'
+                  : 'border-x-border bg-x-surface'
               }`}
             >
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-extrabold">{pkg.title}</span>
-                  <span className="rounded bg-black px-2 py-0.5 text-[10px] font-bold text-white dark:bg-white dark:text-black">
-                    {pkg.badge}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-extrabold text-x-text">{pkg.title}</span>
+                  <span
+                    className={`text-[11px] font-bold ${
+                      pkg.featured ? 'text-x-accent-fg' : 'text-x-muted'
+                    }`}
+                  >
+                    · {pkg.badge}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{pkg.desc}</p>
+                <p className="mt-1 text-xs text-x-muted">{pkg.desc}</p>
               </div>
-              <div className="text-lg font-black tabular-nums">{pkg.price}</div>
+              <div className={`text-lg font-black tabular-nums ${pkg.featured ? 'text-x-accent-fg' : 'text-x-text'}`}>
+                {pkg.price}
+              </div>
             </div>
           ))}
         </div>
       </div>
 
       {/* Admin Key Unlock */}
-      <div className="rounded-2xl border border-neutral-300 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="rounded-2xl border border-x-border bg-x-surface p-4">
         <div className="flex items-center gap-2.5">
-          <Lock className="h-5 w-5" />
+          <Lock className="h-5 w-5 text-x-accent-fg" />
           <div>
-            <h2 className="text-sm font-extrabold">{AppStrings.adminActivationTitle(language)}</h2>
-            <p className="text-[11px] text-neutral-500">ID: {userUniqueId}</p>
+            <h2 className="text-sm font-extrabold text-x-text">{AppStrings.adminActivationTitle(language)}</h2>
+            <p className="font-mono text-[11px] text-x-muted">ID: {userUniqueId}</p>
           </div>
         </div>
-        <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+        <p className="mt-2 text-xs text-x-muted">
           {AppStrings.adminActivationSubtitle(language)}
         </p>
         <div className="mt-3 flex gap-2">
@@ -192,7 +208,7 @@ export function SubscriptionScreen({
             value={adminKeyInput}
             onChange={(e) => setAdminKeyInput(e.target.value)}
             placeholder="CH-180-H500 / MMRK-YEAR-950"
-            className="flex-1 rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-black dark:border-neutral-800 dark:bg-neutral-900 dark:focus:border-white"
+            className="flex-1 rounded-xl border border-x-border-strong bg-x-bg px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
           />
           <button
             type="button"
@@ -200,13 +216,19 @@ export function SubscriptionScreen({
               const res = onActivateWithKey(adminKeyInput);
               setAdminKeyFeedback({ ok: res.success, msg: res.message });
             }}
-            className="rounded-xl bg-black px-4 py-2.5 text-xs font-bold text-white dark:bg-white dark:text-black"
+            className="min-h-[42px] rounded-xl bg-x-accent px-4 py-2.5 text-xs font-bold text-white transition hover:bg-x-accent-hover"
           >
             {isBn ? 'আনলক' : 'Unlock'}
           </button>
         </div>
         {adminKeyFeedback && (
-          <div className="mt-2.5 rounded-xl border border-black bg-neutral-100 px-3 py-2 text-xs font-semibold dark:border-white/40 dark:bg-neutral-900">
+          <div
+            className={`mt-2.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+              adminKeyFeedback.ok
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                : 'border-red-500/30 bg-red-500/10 text-red-500'
+            }`}
+          >
             {adminKeyFeedback.msg}
           </div>
         )}
@@ -214,8 +236,8 @@ export function SubscriptionScreen({
 
       {/* Payment Methods */}
       <div className="space-y-2.5">
-        <h2 className="text-sm font-extrabold">{AppStrings.paymentMethodsTitle(language)}</h2>
-        <p className="text-xs text-neutral-600 dark:text-neutral-400">
+        <h2 className="text-sm font-extrabold text-x-text">{AppStrings.paymentMethodsTitle(language)}</h2>
+        <p className="text-xs text-x-muted">
           {AppStrings.paymentNotice(language)}
         </p>
         {[
@@ -224,16 +246,16 @@ export function SubscriptionScreen({
         ].map((m) => (
           <div
             key={m.label}
-            className="flex items-center justify-between rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950"
+            className="flex items-center justify-between rounded-2xl border border-x-border bg-x-surface p-4"
           >
             <div>
-              <div className="text-xs font-bold">{m.label}</div>
-              <div className="text-sm font-extrabold tabular-nums">{m.num}</div>
+              <div className="text-xs font-bold text-x-muted">{m.label}</div>
+              <div className="text-sm font-extrabold text-x-text tabular-nums">{m.num}</div>
             </div>
             <button
               type="button"
               onClick={() => copyText(m.num)}
-              className="inline-flex items-center gap-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs font-bold dark:border-neutral-700"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-x-border-strong bg-x-bg px-3 py-1.5 text-xs font-bold text-x-accent-fg transition hover:bg-x-hover"
             >
               <Copy className="h-3.5 w-3.5" />
               <span>{isBn ? 'কপি' : 'Copy'}</span>
@@ -241,54 +263,54 @@ export function SubscriptionScreen({
           </div>
         ))}
 
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="rounded-2xl border border-x-border bg-x-surface p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Landmark className="h-4 w-4" />
-              <span className="text-sm font-bold">Bank Asia Ltd</span>
+              <Landmark className="h-4 w-4 text-x-accent-fg" />
+              <span className="text-sm font-bold text-x-text">Bank Asia Ltd</span>
             </div>
             <button
               type="button"
               onClick={() => copyText('10234567890')}
-              className="inline-flex items-center gap-1 rounded-xl border border-neutral-300 px-3 py-1.5 text-xs font-bold dark:border-neutral-700"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-x-border-strong bg-x-bg px-3 py-1.5 text-xs font-bold text-x-accent-fg transition hover:bg-x-hover"
             >
               <Copy className="h-3.5 w-3.5" />
               <span>{isBn ? 'কপি' : 'Copy'}</span>
             </button>
           </div>
-          <p className="mt-1.5 text-xs text-neutral-600 dark:text-neutral-400">
+          <p className="mt-1.5 text-xs text-x-muted">
             {AppStrings.bankAsiaDetails(language)}
           </p>
         </div>
       </div>
 
       {/* TrxID Submission */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
-        <h2 className="text-sm font-extrabold">
+      <div className="rounded-2xl border border-x-border bg-x-surface p-4">
+        <h2 className="text-sm font-extrabold text-x-text">
           {isBn ? 'পেমেন্ট তথ্য যাচাই' : 'Verify Payment Details'}
         </h2>
         <div className="mt-3 space-y-3">
           <div className="relative">
-            <CreditCard className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+            <CreditCard className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-x-muted" />
             <input
               type="text"
               value={trxId}
               onChange={(e) => onTrxIdChange(e.target.value)}
               placeholder={AppStrings.trxIdPlaceholder(language)}
-              className="w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-3 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+              className="w-full rounded-xl border border-x-border-strong bg-x-bg py-2.5 pl-10 pr-3 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
 
           <button
             type="button"
             onClick={onScreenshotToggle}
-            className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${
+            className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
               screenshotAttached
-                ? 'border-black bg-neutral-100 dark:border-white dark:bg-neutral-900'
-                : 'border-neutral-300 dark:border-neutral-800'
+                ? 'border-x-accent-border bg-x-accent-soft text-x-accent-fg'
+                : 'border-x-border-strong bg-x-bg text-x-text hover:bg-x-hover'
             }`}
           >
-            {screenshotAttached ? <CheckCircle2 className="h-5 w-5" /> : <ImagePlus className="h-5 w-5" />}
+            {screenshotAttached ? <CheckCircle2 className="h-5 w-5" /> : <ImagePlus className="h-5 w-5 text-x-muted" />}
             <span className="text-xs font-bold">
               {screenshotAttached
                 ? AppStrings.screenshotSelected(language)
@@ -302,14 +324,14 @@ export function SubscriptionScreen({
               onSubmitVerification();
               setShowSuccessBanner(true);
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-black py-3 text-sm font-bold text-white dark:bg-white dark:text-black"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-x-accent py-3 text-sm font-bold text-white transition hover:bg-x-accent-hover"
           >
             <Send className="h-4 w-4" />
             <span>{AppStrings.submitVerificationBtn(language)}</span>
           </button>
 
           {showSuccessBanner && (
-            <div className="rounded-xl border border-black bg-neutral-100 p-3 text-xs font-semibold dark:border-white/40 dark:bg-neutral-900">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-500">
               {AppStrings.verificationSuccess(language)}
             </div>
           )}

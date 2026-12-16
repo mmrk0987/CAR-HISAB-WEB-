@@ -11,6 +11,7 @@ import type {
 } from '../types/carHisab';
 import { formatDateDdMmmYyyy, formatTaka } from '../i18n/appStrings';
 import { parseDateStringToMillis } from '../hooks/useCarHisabStore';
+import { computeTripFinancials } from '../utils/tripMath';
 
 function toDateInputValue(millis: number): string {
   const d = new Date(millis > 0 ? millis : Date.now());
@@ -81,58 +82,62 @@ export function AdminCreateUserModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
       <form
         onSubmit={handleSubmit}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-neutral-300 bg-white p-5 text-black shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text"
       >
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+        <div className="flex items-center justify-between border-b border-x-border pb-3">
           <h3 className="text-base font-bold">
             {isBn ? 'নতুন ইউজার রেকর্ড যোগ করুন' : 'Add New User Record'}
           </h3>
-          <button type="button" onClick={onDismiss} className="rounded-lg p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900">
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="rounded-lg p-1.5 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-4 space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-semibold">UID / Document ID</label>
+            <label className="mb-1 block text-xs font-semibold text-x-muted">UID / Document ID</label>
             <input
               value={uid}
               onChange={(e) => setUid(e.target.value)}
               required
-              className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 font-mono text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 font-mono text-xs text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold">{isBn ? 'ড্রাইভারের নাম *' : 'Driver Name *'}</label>
+            <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'ড্রাইভারের নাম *' : 'Driver Name *'}</label>
             <input
               value={driverName}
               onChange={(e) => setDriverName(e.target.value)}
               required
               placeholder="e.g. Rahim Uddin"
-              className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+              className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'ইমেইল' : 'Email'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'ইমেইল' : 'Email'}</label>
               <input
                 type="email"
                 value={driverEmail}
                 onChange={(e) => setDriverEmail(e.target.value)}
                 placeholder="driver@gmail.com"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'মোবাইল' : 'Phone'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'মোবাইল' : 'Phone'}</label>
               <input
                 value={driverPhone}
                 onChange={(e) => setDriverPhone(e.target.value)}
                 placeholder="017XXXXXXXX"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
           </div>
@@ -141,37 +146,37 @@ export function AdminCreateUserModal({
               value={carName}
               onChange={(e) => setCarName(e.target.value)}
               placeholder={isBn ? 'গাড়ির নাম' : 'Car Name'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
             <input
               value={carModel}
               onChange={(e) => setCarModel(e.target.value)}
               placeholder={isBn ? 'মডেল' : 'Model'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
             <input
               value={carNumber}
               onChange={(e) => setCarNumber(e.target.value)}
               placeholder={isBn ? 'নম্বর প্লেট' : 'Plate'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'প্ল্যান নাম' : 'Plan Name'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'প্ল্যান নাম' : 'Plan Name'}</label>
               <input
                 value={planName}
                 onChange={(e) => setPlanName(e.target.value)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'মেয়াদ (দিন)' : 'Duration (Days)'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'মেয়াদ (দিন)' : 'Duration (Days)'}</label>
               <input
                 type="number"
                 value={days}
                 onChange={(e) => setDays(e.target.value)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
           </div>
@@ -181,14 +186,14 @@ export function AdminCreateUserModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="flex-1 rounded-xl border border-neutral-300 py-2.5 text-xs font-semibold dark:border-neutral-700"
+            className="min-h-[40px] flex-1 rounded-xl border border-x-border-strong bg-x-bg py-2.5 text-xs font-semibold text-x-text transition hover:bg-x-hover"
           >
             {isBn ? 'বাতিল' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-black py-2.5 text-xs font-bold text-white disabled:opacity-60 dark:bg-white dark:text-black"
+            className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-x-accent py-2.5 text-xs font-bold text-white transition hover:bg-x-accent-hover disabled:bg-x-toggle-off disabled:text-x-muted"
           >
             <Plus className="h-4 w-4" />
             <span>{saving ? (isBn ? 'সেভ হচ্ছে...' : 'Creating...') : isBn ? 'তৈরি করুন' : 'Create User'}</span>
@@ -222,6 +227,11 @@ export function AdminTripFormModal({
   );
   const [place, setPlace] = useState(initialTrip?.place || '');
   const [rent, setRent] = useState(initialTrip ? String(initialTrip.rent) : '');
+  const [commissionPct, setCommissionPct] = useState(
+    initialTrip && initialTrip.driverCommissionPercent > 0
+      ? String(initialTrip.driverCommissionPercent)
+      : '',
+  );
   const [gratuity, setGratuity] = useState(initialTrip ? String(initialTrip.gratuity) : '');
   const [maintenanceCost, setMaintenanceCost] = useState(
     initialTrip ? String(initialTrip.maintenanceCost) : '',
@@ -233,11 +243,18 @@ export function AdminTripFormModal({
   const [saving, setSaving] = useState(false);
 
   const rentVal = Math.max(0, Number.parseFloat(rent) || 0);
+  const pctVal = Number.parseFloat(commissionPct) || 0;
   const gratVal = Math.max(0, Number.parseFloat(gratuity) || 0);
   const maintVal = Math.max(0, Number.parseFloat(maintenanceCost) || 0);
   const kmVal = Math.max(0, Number.parseFloat(kmDriven) || 0);
-  const income = rentVal - gratVal;
-  const profit = income - maintVal;
+  const financials = computeTripFinancials({
+    rent: rentVal,
+    commissionPercent: pctVal,
+    gratuity: gratVal,
+    maintenanceCost: maintVal,
+  });
+  const income = financials.income;
+  const profit = financials.profit;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -251,9 +268,11 @@ export function AdminTripFormModal({
       dateMillis: millis,
       dateString: formatDateDdMmmYyyy(millis),
       place: place.trim(),
-      rent: rentVal,
-      gratuity: gratVal,
-      maintenanceCost: maintVal,
+      rent: financials.rent,
+      driverCommissionPercent: financials.driverCommissionPercent,
+      driverCommissionAmount: financials.driverCommissionAmount,
+      gratuity: financials.gratuity,
+      maintenanceCost: financials.maintenanceCost,
       kmDriven: kmVal,
       description: description.trim(),
       passengerName: passengerName.trim(),
@@ -270,12 +289,12 @@ export function AdminTripFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
       <form
         onSubmit={handleSubmit}
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-neutral-300 bg-white p-5 text-black shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text"
       >
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+        <div className="flex items-center justify-between border-b border-x-border pb-3">
           <h3 className="text-base font-bold">
             {isEdit
               ? isBn
@@ -285,80 +304,110 @@ export function AdminTripFormModal({
                 ? 'নতুন ট্রিপ যোগ করুন (এডমিন)'
                 : 'Add Trip for User (Admin)'}
           </h3>
-          <button type="button" onClick={onDismiss} className="rounded-lg p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900">
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="rounded-lg p-1.5 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-4 space-y-3">
-          <div className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-900">
-            <span className="font-semibold">{isBn ? 'আয়' : 'Income'}: <strong className="tabular-nums">{formatTaka(income)}</strong></span>
-            <span className="font-semibold">{isBn ? 'লাভ' : 'Profit'}: <strong className="tabular-nums">{formatTaka(profit)}</strong></span>
+          <div className="flex items-center justify-between rounded-xl border border-x-border bg-x-surface px-3.5 py-2.5 text-xs">
+            <span className="font-semibold text-x-muted">
+              {isBn ? 'আয়' : 'Income'}:{' '}
+              <strong className="text-x-accent-fg tabular-nums">{formatTaka(income)}</strong>
+            </span>
+            <span className="font-semibold text-x-muted">
+              {isBn ? 'লাভ' : 'Profit'}:{' '}
+              <strong className={`tabular-nums ${profit >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                {formatTaka(profit)}
+              </strong>
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'তারিখ' : 'Date'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'তারিখ' : 'Date'}</label>
               <input
                 type="date"
                 value={dateInput}
                 onChange={(e) => setDateInput(e.target.value)}
                 required
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'দূরত্ব (KM)' : 'Distance (KM)'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'দূরত্ব (KM)' : 'Distance (KM)'}</label>
               <input
                 type="number"
                 value={kmDriven}
                 onChange={(e) => setKmDriven(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold">{isBn ? 'জায়গা / রুট *' : 'Place / Route *'}</label>
+            <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'জায়গা / রুট *' : 'Place / Route *'}</label>
             <input
               value={place}
               onChange={(e) => setPlace(e.target.value)}
               required
               placeholder="Dhaka to Sylhet"
-              className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+              className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'ভাড়া (৳)' : 'Rent (৳)'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'ভাড়া (৳)' : 'Rent (৳)'}</label>
               <input
                 type="number"
                 value={rent}
                 onChange={(e) => setRent(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'খরচ (৳)' : 'Expense (৳)'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">
+                {isBn ? 'কমিশন (%)' : 'Comm (%)'} · −{formatTaka(financials.driverCommissionAmount)}
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={commissionPct}
+                onChange={(e) => setCommissionPct(e.target.value)}
+                placeholder="0"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'খরচ (৳)' : 'Expense (৳)'}</label>
               <input
                 type="number"
                 value={gratuity}
                 onChange={(e) => setGratuity(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">{isBn ? 'মেইনটেনেন্স' : 'Maintenance'}</label>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'মেইনটেনেন্স' : 'Maintenance'}</label>
               <input
                 type="number"
                 value={maintenanceCost}
                 onChange={(e) => setMaintenanceCost(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
           </div>
@@ -368,13 +417,13 @@ export function AdminTripFormModal({
               value={passengerName}
               onChange={(e) => setPassengerName(e.target.value)}
               placeholder={isBn ? 'যাত্রীর নাম' : 'Passenger Name'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
             <input
               value={passengerPhone}
               onChange={(e) => setPassengerPhone(e.target.value)}
               placeholder={isBn ? 'যাত্রীর ফোন' : 'Passenger Phone'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
 
@@ -383,7 +432,7 @@ export function AdminTripFormModal({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={isBn ? 'নোট / বিবরণ' : 'Notes / Description'}
-            className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+            className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
           />
         </div>
 
@@ -391,14 +440,14 @@ export function AdminTripFormModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="flex-1 rounded-xl border border-neutral-300 py-2.5 text-xs font-semibold dark:border-neutral-700"
+            className="min-h-[40px] flex-1 rounded-xl border border-x-border-strong bg-x-bg py-2.5 text-xs font-semibold text-x-text transition hover:bg-x-hover"
           >
             {isBn ? 'বাতিল' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-black py-2.5 text-xs font-bold text-white disabled:opacity-60 dark:bg-white dark:text-black"
+            className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-x-accent py-2.5 text-xs font-bold text-white transition hover:bg-x-accent-hover disabled:bg-x-toggle-off disabled:text-x-muted"
           >
             <Save className="h-4 w-4" />
             <span>{saving ? (isBn ? 'সেভ হচ্ছে...' : 'Saving...') : isEdit ? (isBn ? 'আপডেট' : 'Update Trip') : (isBn ? 'সংরক্ষণ' : 'Save Trip')}</span>
@@ -473,12 +522,12 @@ export function AdminBookingFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
       <form
         onSubmit={handleSubmit}
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-neutral-300 bg-white p-5 text-black shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text"
       >
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+        <div className="flex items-center justify-between border-b border-x-border pb-3">
           <h3 className="text-base font-bold">
             {isEdit
               ? isBn
@@ -488,7 +537,11 @@ export function AdminBookingFormModal({
                 ? 'নতুন বুকিং যোগ করুন (এডমিন)'
                 : 'Add Booking for User (Admin)'}
           </h3>
-          <button type="button" onClick={onDismiss} className="rounded-lg p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900">
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="rounded-lg p-1.5 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -500,13 +553,13 @@ export function AdminBookingFormModal({
               onChange={(e) => setPassengerName(e.target.value)}
               required
               placeholder={isBn ? 'যাত্রীর নাম *' : 'Passenger Name *'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
             <input
               value={passengerPhone}
               onChange={(e) => setPassengerPhone(e.target.value)}
               placeholder={isBn ? 'মোবাইল' : 'Phone'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
 
@@ -516,14 +569,14 @@ export function AdminBookingFormModal({
               onChange={(e) => setPickupLocation(e.target.value)}
               required
               placeholder={isBn ? 'পিকআপ *' : 'Pickup *'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
             <input
               value={dropLocation}
               onChange={(e) => setDropLocation(e.target.value)}
               required
               placeholder={isBn ? 'গন্তব্য *' : 'Destination *'}
-              className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
 
@@ -533,18 +586,18 @@ export function AdminBookingFormModal({
               value={dateInput}
               onChange={(e) => setDateInput(e.target.value)}
               required
-              className="rounded-xl border border-neutral-300 bg-white px-2.5 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-2.5 py-2 text-xs text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
             <input
               value={tripTimeString}
               onChange={(e) => setTripTimeString(e.target.value)}
               placeholder="08:00 AM"
-              className="rounded-xl border border-neutral-300 bg-white px-2.5 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-2.5 py-2 text-xs text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as BookingStatus)}
-              className="rounded-xl border border-neutral-300 bg-white px-2.5 py-2 text-xs font-semibold dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-x-border-strong bg-x-surface px-2.5 py-2 text-xs font-semibold text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             >
               <option value="CONFIRMED">CONFIRMED</option>
               <option value="PENDING">PENDING</option>
@@ -555,28 +608,28 @@ export function AdminBookingFormModal({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="mb-1 block text-[11px] font-semibold">{isBn ? 'মোট ভাড়া' : 'Total Fare'}</label>
+              <label className="mb-1 block text-[11px] font-semibold text-x-muted">{isBn ? 'মোট ভাড়া' : 'Total Fare'}</label>
               <input
                 type="number"
                 value={totalFare}
                 onChange={(e) => setTotalFare(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-semibold">{isBn ? 'অগ্রিম জমা' : 'Advance'}</label>
+              <label className="mb-1 block text-[11px] font-semibold text-x-muted">{isBn ? 'অগ্রিম জমা' : 'Advance'}</label>
               <input
                 type="number"
                 value={advancePaid}
                 onChange={(e) => setAdvancePaid(e.target.value)}
                 placeholder="0"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-semibold">{isBn ? 'বাকি' : 'Due'}</label>
-              <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm font-bold tabular-nums dark:border-neutral-800 dark:bg-neutral-900">
+              <label className="mb-1 block text-[11px] font-semibold text-x-muted">{isBn ? 'বাকি' : 'Due'}</label>
+              <div className="rounded-xl border border-x-border bg-x-surface px-3 py-2 text-sm font-bold text-x-text tabular-nums">
                 {formatTaka(dueVal)}
               </div>
             </div>
@@ -587,7 +640,7 @@ export function AdminBookingFormModal({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder={isBn ? 'নোট' : 'Notes'}
-            className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+            className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
           />
         </div>
 
@@ -595,14 +648,14 @@ export function AdminBookingFormModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="flex-1 rounded-xl border border-neutral-300 py-2.5 text-xs font-semibold dark:border-neutral-700"
+            className="min-h-[40px] flex-1 rounded-xl border border-x-border-strong bg-x-bg py-2.5 text-xs font-semibold text-x-text transition hover:bg-x-hover"
           >
             {isBn ? 'বাতিল' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-black py-2.5 text-xs font-bold text-white disabled:opacity-60 dark:bg-white dark:text-black"
+            className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-x-accent py-2.5 text-xs font-bold text-white transition hover:bg-x-accent-hover disabled:bg-x-toggle-off disabled:text-x-muted"
           >
             <Save className="h-4 w-4" />
             <span>{saving ? (isBn ? 'সেভ হচ্ছে...' : 'Saving...') : isEdit ? (isBn ? 'আপডেট' : 'Update Booking') : (isBn ? 'সংরক্ষণ' : 'Save Booking')}</span>
@@ -660,21 +713,25 @@ export function AdminPaymentReviewModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
       <form
         onSubmit={handleSubmit}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-neutral-300 bg-white p-5 text-black shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text"
       >
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+        <div className="flex items-center justify-between border-b border-x-border pb-3">
           <div>
             <h3 className="text-base font-bold">
               {isBn ? 'TrxID পেমেন্ট যাচাই ও অনুমোদন' : 'Review & Approve TrxID Payment'}
             </h3>
-            <p className="text-xs text-neutral-500">
-              {driverLabel} · <span className="font-mono font-semibold">{payment.trxId}</span>
+            <p className="text-xs text-x-muted">
+              {driverLabel} · <span className="font-mono font-semibold text-x-accent-fg">{payment.trxId}</span>
             </p>
           </div>
-          <button type="button" onClick={onDismiss} className="rounded-lg p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900">
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="rounded-lg p-1.5 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -688,8 +745,10 @@ export function AdminPaymentReviewModal({
                 onClick={() => setStatus(st)}
                 className={`rounded-xl border py-2 text-xs font-bold transition ${
                   status === st
-                    ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                    : 'border-neutral-300 dark:border-neutral-700'
+                    ? st === 'REJECTED'
+                      ? 'border-red-600 bg-red-600 text-white'
+                      : 'border-x-accent-border bg-x-accent text-white'
+                    : 'border-x-border-strong bg-x-surface text-x-text hover:bg-x-hover'
                 }`}
               >
                 {st}
@@ -700,7 +759,7 @@ export function AdminPaymentReviewModal({
           {status === 'APPROVED' && (
             <>
               <div>
-                <label className="mb-1 block text-xs font-semibold">
+                <label className="mb-1 block text-xs font-semibold text-x-muted">
                   {isBn ? 'প্যাকেজ নির্বাচন / নাম' : 'Quick Plan Preset'}
                 </label>
                 <div className="mb-2 grid grid-cols-3 gap-1.5">
@@ -716,7 +775,7 @@ export function AdminPaymentReviewModal({
                         setPlanName(title);
                         setDurationDays(d);
                       }}
-                      className="rounded-lg border border-neutral-300 px-2 py-1.5 text-[11px] font-bold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                      className="rounded-lg border border-x-border-strong bg-x-surface px-2 py-1.5 text-[11px] font-bold text-x-text transition hover:border-x-accent-border hover:bg-x-hover"
                     >
                       {lbl}
                     </button>
@@ -725,12 +784,12 @@ export function AdminPaymentReviewModal({
                 <input
                   value={planName}
                   onChange={(e) => setPlanName(e.target.value)}
-                  className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-900"
+                  className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-xs text-x-text outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold">
+                <label className="mb-1 block text-xs font-semibold text-x-muted">
                   {isBn ? 'মেয়াদ বৃদ্ধি (দিন)' : 'Extend Subscription By (Days)'}
                 </label>
                 <input
@@ -739,14 +798,14 @@ export function AdminPaymentReviewModal({
                   max={3650}
                   value={durationDays}
                   onChange={(e) => setDurationDays(e.target.value)}
-                  className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-neutral-800 dark:bg-neutral-900"
+                  className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text tabular-nums outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
             </>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-semibold">
+            <label className="mb-1 block text-xs font-semibold text-x-muted">
               {isBn ? 'এডমিন নোট (ঐচ্ছিক)' : 'Admin Note (Optional)'}
             </label>
             <textarea
@@ -762,16 +821,16 @@ export function AdminPaymentReviewModal({
                     ? 'মন্তব্য লিখুন...'
                     : 'Verification note...'
               }
-              className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+              className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-x-text">
             <input
               type="checkbox"
               checked={sendAutoMessage}
               onChange={(e) => setSendAutoMessage(e.target.checked)}
-              className="h-4 w-4 accent-black dark:accent-white"
+              className="h-4 w-4 accent-x-accent"
             />
             <span>
               {isBn
@@ -785,14 +844,14 @@ export function AdminPaymentReviewModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="flex-1 rounded-xl border border-neutral-300 py-2.5 text-xs font-semibold dark:border-neutral-700"
+            className="min-h-[40px] flex-1 rounded-xl border border-x-border-strong bg-x-bg py-2.5 text-xs font-semibold text-x-text transition hover:bg-x-hover"
           >
             {isBn ? 'বাতিল' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-black py-2.5 text-xs font-bold text-white disabled:opacity-60 dark:bg-white dark:text-black"
+            className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-x-accent py-2.5 text-xs font-bold text-white transition hover:bg-x-accent-hover disabled:bg-x-toggle-off disabled:text-x-muted"
           >
             <Check className="h-4 w-4" />
             <span>{saving ? (isBn ? 'প্রসেস হচ্ছে...' : 'Saving...') : isBn ? 'নিশ্চিত করুন' : 'Confirm Review'}</span>
@@ -808,6 +867,7 @@ export function AdminConfirmModal({
   message,
   confirmLabel,
   cancelLabel,
+  variant = 'danger',
   onCancel,
   onConfirm,
 }: {
@@ -815,22 +875,23 @@ export function AdminConfirmModal({
   message: string;
   confirmLabel: string;
   cancelLabel: string;
+  variant?: 'danger' | 'primary';
   onCancel: () => void;
   onConfirm: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-2xl border border-neutral-300 bg-white p-5 text-black shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-sm rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
         <h3 className="text-base font-bold">{title}</h3>
-        <p className="mt-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">{message}</p>
+        <p className="mt-2 text-xs leading-relaxed text-x-muted">{message}</p>
         <div className="mt-5 flex gap-2.5">
           <button
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="flex-1 rounded-xl border border-neutral-300 py-2.5 text-xs font-semibold dark:border-neutral-700"
+            className="min-h-[40px] flex-1 rounded-xl border border-x-border-strong bg-x-bg py-2.5 text-xs font-semibold text-x-text transition hover:bg-x-hover"
           >
             {cancelLabel}
           </button>
@@ -845,7 +906,11 @@ export function AdminConfirmModal({
                 setBusy(false);
               }
             }}
-            className="flex-1 rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
+            className={`min-h-[40px] flex-1 rounded-xl py-2.5 text-xs font-bold text-white transition disabled:opacity-60 ${
+              variant === 'primary'
+                ? 'bg-x-accent hover:bg-x-accent-hover'
+                : 'bg-red-600 hover:bg-red-700'
+            }`}
           >
             {busy ? '...' : confirmLabel}
           </button>

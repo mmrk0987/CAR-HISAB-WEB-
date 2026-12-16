@@ -54,14 +54,14 @@ export function NidVerifyScreen({
   ];
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-white px-5 py-8 text-black dark:bg-black dark:text-white">
-      <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-x-bg px-5 py-8 text-x-text">
+      <div className="w-full max-w-md rounded-2xl border border-x-border bg-x-surface p-6">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-neutral-300 bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-x-border bg-x-bg text-x-accent-fg">
             <BadgeCheck className="h-7 w-7" />
           </div>
-          <h1 className="text-xl font-extrabold">{AppStrings.nidTitle(language)}</h1>
-          <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
+          <h1 className="text-xl font-extrabold text-x-text">{AppStrings.nidTitle(language)}</h1>
+          <p className="mt-1 text-xs text-x-muted">
             {AppStrings.nidSubtitle(language)}
           </p>
         </div>
@@ -74,31 +74,35 @@ export function NidVerifyScreen({
               onClick={toggle}
               className={`flex w-full items-center gap-3.5 rounded-xl border p-4 text-left transition ${
                 attached
-                  ? 'border-black bg-neutral-100 dark:border-white dark:bg-neutral-900'
-                  : 'border-neutral-200 bg-white hover:border-neutral-400 dark:border-neutral-800 dark:bg-black'
+                  ? 'border-x-accent-border bg-x-accent-soft'
+                  : 'border-x-border bg-x-bg hover:border-x-muted'
               }`}
             >
               <div
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
                   attached
-                    ? 'bg-black text-white dark:bg-white dark:text-black'
-                    : 'border border-neutral-300 bg-neutral-100 text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400'
+                    ? 'bg-x-accent text-white'
+                    : 'border border-x-border bg-x-surface text-x-muted'
                 }`}
               >
                 {attached ? <CheckCircle2 className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold">{title}</span>
+                  <span className="text-sm font-bold text-x-text">{title}</span>
                   {attached && (
-                    <span className="rounded bg-black px-1.5 py-0.5 text-[10px] font-bold text-white dark:bg-white dark:text-black">
-                      ✓ {isBn ? 'সংযুক্ত' : 'Attached'}
+                    <span className="text-[11px] font-bold text-x-accent-fg">
+                      · {isBn ? 'সংযুক্ত' : 'Attached'}
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">{subtitle}</p>
+                <p className="mt-0.5 text-xs text-x-muted">{subtitle}</p>
               </div>
-              {attached ? <Camera className="h-5 w-5 shrink-0" /> : <ImagePlus className="h-5 w-5 shrink-0" />}
+              {attached ? (
+                <Camera className="h-5 w-5 shrink-0 text-x-accent-fg" />
+              ) : (
+                <ImagePlus className="h-5 w-5 shrink-0 text-x-muted" />
+              )}
             </button>
           ))}
         </div>
@@ -107,7 +111,7 @@ export function NidVerifyScreen({
           <button
             type="button"
             onClick={() => onVerificationSubmitted(frontAttached, backAttached, selfieAttached)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-black py-3.5 text-sm font-bold text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-x-accent py-3.5 text-sm font-bold text-white transition hover:bg-x-accent-hover"
           >
             <span>{AppStrings.submitNid(language)}</span>
             <ArrowRight className="h-4 w-4" />
@@ -115,7 +119,7 @@ export function NidVerifyScreen({
           <button
             type="button"
             onClick={onSkip}
-            className="w-full rounded-xl border border-neutral-300 py-3 text-xs font-bold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+            className="w-full rounded-xl border border-x-border bg-x-bg py-3 text-xs font-bold text-x-text transition hover:bg-x-hover"
           >
             {AppStrings.skipNid(language)}
           </button>

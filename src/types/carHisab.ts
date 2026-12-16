@@ -93,6 +93,8 @@ export interface TripEntity {
   dateString: string;
   place: string;
   rent: number;
+  driverCommissionPercent: number;
+  driverCommissionAmount: number;
   gratuity: number;
   maintenanceCost: number;
   kmDriven: number;
@@ -146,6 +148,7 @@ export interface MonthlySummaryData {
   month: number;
   monthName: string;
   totalGrossRent: number;
+  totalDriverCommission: number;
   totalIncome: number;
   totalMaintenance: number;
   totalGratuity: number;
@@ -273,4 +276,78 @@ export interface AdminUserBundle {
   mobilService: MobilServiceInfo | null;
   paymentRequests: PaymentRequestEntity[];
   messages: AdminMessageEntity[];
+}
+
+export type BackupRestoreMode = 'MERGE_UPDATE' | 'MERGE_SKIP' | 'REPLACE';
+
+export interface BackupRecordCounts {
+  trips: number;
+  bookings: number;
+  hasDocuments: boolean;
+  hasMobilService: boolean;
+}
+
+export interface BackupMetaHeader {
+  app: 'CarHisab';
+  version: 1;
+  exportedAt: string;
+  targetUserId: string;
+  counts: BackupRecordCounts;
+}
+
+export interface HydratedBackupPayload {
+  meta: BackupMetaHeader;
+  sourceLabel?: string;
+  sourceKind: 'JSON' | 'CLOUD_SNAPSHOT';
+  profile: UserProfile | null;
+  language: AppLanguage;
+  themeMode: AppThemeMode;
+  trips: TripEntity[];
+  bookings: BookingEntity[];
+  documents: VehicleDocuments | null;
+  mobilService: MobilServiceInfo | null;
+}
+
+export interface AdminUserBackupRecord {
+  backupId: string;
+  ownerId: string;
+  targetUserId: string;
+  targetUserName: string;
+  targetUserUniqueKey: string;
+  label: string;
+  version: 1;
+  createdByEmail: string;
+  counts: BackupRecordCounts;
+  profile: UserProfile;
+  language: AppLanguage;
+  themeMode: AppThemeMode;
+  trips: TripEntity[];
+  bookings: BookingEntity[];
+  documents: VehicleDocuments | null;
+  mobilService: MobilServiceInfo | null;
+  createdAtMillis: number;
+  updatedAtMillis: number;
+}
+
+export interface RestoreExecutionSummary {
+  mode: BackupRestoreMode;
+  profileUpdated: boolean;
+  tripsWritten: number;
+  tripsSkipped: number;
+  tripsDeleted: number;
+  bookingsWritten: number;
+  bookingsSkipped: number;
+  bookingsDeleted: number;
+  documentsWritten: boolean;
+  mobilServiceWritten: boolean;
+}
+
+export interface GoogleAuthErrorState {
+  code: string;
+  title: string;
+  message: string;
+  hint: string;
+  hostname?: string;
+  canTryRedirect: boolean;
+  isIframe: boolean;
 }

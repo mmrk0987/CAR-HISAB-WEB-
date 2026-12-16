@@ -269,10 +269,10 @@ function TrafficMapOverlays({
         title={isBn ? 'আপনার বর্তমান অবস্থান' : 'Your Live Position'}
       >
         <div className="flex flex-col items-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-black text-white shadow-lg dark:border-black dark:bg-white dark:text-black">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-[#272B30] text-white">
             <Car className="h-5 w-5" />
           </div>
-          <span className="mt-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+          <span className="mt-1 rounded bg-x-bg/90 px-1.5 py-0.5 text-[10px] font-bold text-x-text">
             {isBn ? 'আপনি' : 'YOU'}
           </span>
         </div>
@@ -287,7 +287,7 @@ function TrafficMapOverlays({
             position={c.targetLatLng}
             title={`${isBn ? c.directionLabelBn : c.directionLabelEn}: +${c.delayMinutes}m`}
           >
-            <div className="flex items-center gap-1 rounded-lg border border-black/15 bg-white/95 px-2 py-1 text-[10px] font-bold text-black shadow-md dark:border-white/20 dark:bg-neutral-950/95 dark:text-white">
+            <div className="flex items-center gap-1 rounded-lg border border-x-border-strong bg-x-surface/95 px-2 py-1 text-[10px] font-bold text-x-text">
               <span className={`inline-block h-2 w-2 rounded-full ${meta.barClass}`} />
               <span>{isBn ? c.directionLabelBn : c.directionLabelEn.replace(' Corridor', '').replace(' Highway', '')}</span>
               <span className={`font-mono tabular-nums ${meta.textClass}`}>+{c.delayMinutes}m</span>
@@ -299,7 +299,7 @@ function TrafficMapOverlays({
       {/* Destination Marker */}
       {destination && (
         <AdvancedMarker position={destination.location} title={destination.name}>
-          <Pin background="#000000" borderColor="#ffffff" glyphColor="#ffffff" />
+          <Pin background="#272B30" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
         </AdvancedMarker>
       )}
     </>
@@ -795,22 +795,22 @@ function LiveTrafficCockpit({
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 pb-28 pt-4">
       {/* Header & Drive Mode Cockpit Bar */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="rounded-2xl border border-x-border bg-x-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={onBack}
               aria-label={isBn ? 'পেছনে যান' : 'Back'}
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-x-border bg-x-bg text-x-text transition hover:border-x-accent-border"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-extrabold tracking-tight">
+              <h1 className="truncate text-lg font-extrabold tracking-tight text-x-text">
                 {isBn ? 'লাইভ ট্রাফিক ও ড্রাইভ মোড' : 'Live Traffic & Drive Mode'}
               </h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-x-muted">
                 <span>{gpsStatusText}</span>
                 {lastScanTime && (
                   <>
@@ -839,8 +839,8 @@ function LiveTrafficCockpit({
               aria-label={isBn ? 'ভয়েস টগল' : 'Toggle Voice'}
               className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-bold whitespace-nowrap shrink-0 transition ${
                 preferences.voiceEnabled
-                  ? 'border-neutral-300 bg-neutral-100 text-black dark:border-neutral-700 dark:bg-neutral-900 dark:text-white'
-                  : 'border-neutral-200 text-neutral-500 dark:border-neutral-800 dark:text-neutral-400'
+                  ? 'border-x-accent-border bg-x-accent-soft text-x-accent-fg'
+                  : 'border-x-border bg-x-bg text-x-muted hover:text-x-text'
               }`}
             >
               {preferences.voiceEnabled ? (
@@ -860,8 +860,8 @@ function LiveTrafficCockpit({
               aria-label={isBn ? 'নোটিফিকেশন টগল' : 'Toggle Notifications'}
               className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-bold whitespace-nowrap shrink-0 transition ${
                 preferences.notificationsEnabled
-                  ? 'border-neutral-300 bg-neutral-100 text-black dark:border-neutral-700 dark:bg-neutral-900 dark:text-white'
-                  : 'border-neutral-200 text-neutral-500 dark:border-neutral-800 dark:text-neutral-400'
+                  ? 'border-x-accent-border bg-x-accent-soft text-x-accent-fg'
+                  : 'border-x-border bg-x-bg text-x-muted hover:text-x-text'
               }`}
             >
               {preferences.notificationsEnabled ? (
@@ -881,7 +881,7 @@ function LiveTrafficCockpit({
               className={`flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-extrabold whitespace-nowrap shrink-0 transition ${
                 driveModeActive
                   ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                  : 'bg-black text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200'
+                  : 'bg-x-accent text-white hover:bg-x-accent-hover'
               }`}
             >
               <Navigation className="h-4 w-4" />
@@ -902,8 +902,8 @@ function LiveTrafficCockpit({
         <div
           className={`mt-3 flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between ${
             heaviestCorridor?.severity === 'HEAVY' || routeLanes.some((r) => r.severity === 'HEAVY')
-              ? 'border-red-300 bg-red-50/70 dark:border-red-900/60 dark:bg-red-950/30'
-              : 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30'
+              ? 'border-red-500/40 bg-red-500/10'
+              : 'border-emerald-500/40 bg-emerald-500/10'
           }`}
         >
           <div className="flex min-w-0 items-start gap-2.5">
@@ -913,10 +913,10 @@ function LiveTrafficCockpit({
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             )}
             <div className="min-w-0">
-              <div className="text-xs font-extrabold text-black dark:text-white">
+              <div className="text-xs font-extrabold text-x-text">
                 {isBn ? 'লাইভ জ্যাম এড়ানোর পরামর্শ' : 'Live Escape Advice'}
               </div>
-              <p className="mt-0.5 text-xs font-medium text-neutral-700 dark:text-neutral-200">
+              <p className="mt-0.5 text-xs font-medium text-x-text">
                 {overallEscapeAdvice}
               </p>
             </div>
@@ -925,9 +925,9 @@ function LiveTrafficCockpit({
           <button
             type="button"
             onClick={handleSpeakNow}
-            className="flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-black/15 bg-white px-3.5 text-xs font-bold text-black hover:bg-neutral-50 dark:border-white/20 dark:bg-black dark:text-white dark:hover:bg-neutral-900"
+            className="flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-x-border-strong bg-x-bg px-3.5 text-xs font-bold text-x-text transition hover:border-x-accent-border"
           >
-            <Volume2 className="h-4 w-4" />
+            <Volume2 className="h-4 w-4 text-x-accent-fg" />
             <span>{isBn ? 'শুনুন' : 'Speak Advice'}</span>
           </button>
         </div>
@@ -938,7 +938,7 @@ function LiveTrafficCockpit({
         {/* Left Column: Destination Search + Interactive Google Map */}
         <div className="space-y-3 lg:col-span-7">
           {/* Destination Search & Booking Quick-Picks */}
-          <div className="rounded-2xl border border-neutral-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-950">
+          <div className="rounded-2xl border border-x-border bg-x-surface p-3.5">
             <TrafficAutocompleteInput
               language={language}
               originBias={{ lat: driverPos.lat, lng: driverPos.lng }}
@@ -958,7 +958,7 @@ function LiveTrafficCockpit({
                   className={`flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition ${
                     gpsEnabled
                       ? 'border-emerald-500 bg-emerald-600 text-white'
-                      : 'border-neutral-200 bg-neutral-50 text-black hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white'
+                      : 'border-x-border bg-x-bg text-x-text hover:border-x-accent-border'
                   }`}
                 >
                   <Crosshair className="h-3.5 w-3.5" />
@@ -968,9 +968,9 @@ function LiveTrafficCockpit({
                 <button
                   type="button"
                   onClick={() => setRecenterSignal((s) => s + 1)}
-                  className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-xs font-bold text-black hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white"
+                  className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-x-border bg-x-bg px-3 text-xs font-bold text-x-text transition hover:border-x-accent-border"
                 >
-                  <Compass className="h-3.5 w-3.5" />
+                  <Compass className="h-3.5 w-3.5 text-x-accent-fg" />
                   <span>{isBn ? 'সেন্টার' : 'Recenter'}</span>
                 </button>
 
@@ -979,8 +979,8 @@ function LiveTrafficCockpit({
                   onClick={() => setShowTrafficLayer((v) => !v)}
                   className={`flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition ${
                     showTrafficLayer
-                      ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                      : 'border-neutral-200 bg-neutral-50 text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400'
+                      ? 'border-x-accent-border bg-x-accent text-white'
+                      : 'border-x-border bg-x-bg text-x-muted hover:text-x-text'
                   }`}
                 >
                   <Radar className="h-3.5 w-3.5" />
@@ -995,18 +995,18 @@ function LiveTrafficCockpit({
                   if (destination) void runDestinationRouteCheck(true);
                 }}
                 disabled={isScanningCorridors || isComputingRoutes}
-                className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-xs font-bold hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-800 dark:bg-neutral-900"
+                className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-x-border bg-x-bg px-3 text-xs font-bold text-x-text transition hover:border-x-accent-border disabled:opacity-50"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 ${isScanningCorridors || isComputingRoutes ? 'animate-spin' : ''}`}
+                  className={`h-3.5 w-3.5 text-x-accent-fg ${isScanningCorridors || isComputingRoutes ? 'animate-spin' : ''}`}
                 />
                 <span>{isBn ? 'স্ক্যান' : 'Refresh'}</span>
               </button>
             </div>
 
             {/* Preset Hub Origins + Upcoming Booking Destinations */}
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-2.5 dark:border-neutral-900">
-              <span className="text-[11px] font-semibold text-neutral-500">
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-x-border pt-2.5">
+              <span className="text-[11px] font-semibold text-x-muted">
                 {isBn ? 'হাব:' : 'Hub:'}
               </span>
               {PRESET_HUB_LOCATIONS.map((hub) => (
@@ -1023,7 +1023,7 @@ function LiveTrafficCockpit({
                     setGpsStatusText(isBn ? hub.labelBn : hub.label);
                     setRecenterSignal((s) => s + 1);
                   }}
-                  className="rounded-lg border border-neutral-200 px-2.5 py-1 text-[11px] font-semibold text-neutral-700 hover:border-black hover:text-black dark:border-neutral-800 dark:text-neutral-300 dark:hover:border-white dark:hover:text-white"
+                  className="rounded-lg border border-x-border bg-x-bg px-2.5 py-1 text-[11px] font-semibold text-x-text transition hover:border-x-accent-border hover:text-x-accent-fg"
                 >
                   {isBn ? hub.labelBn.split(' ')[0] : hub.label.split(' ')[0]}
                 </button>
@@ -1031,7 +1031,7 @@ function LiveTrafficCockpit({
 
               {upcomingBookings.length > 0 && (
                 <>
-                  <span className="ml-2 text-[11px] font-semibold text-neutral-500">
+                  <span className="ml-2 text-[11px] font-semibold text-x-muted">
                     {isBn ? 'বুকিং:' : 'Bookings:'}
                   </span>
                   {upcomingBookings.map((b) => (
@@ -1041,7 +1041,7 @@ function LiveTrafficCockpit({
                       onClick={() => {
                         void handleSelectBookingDestination(b);
                       }}
-                      className="max-w-[140px] truncate rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                      className="max-w-[140px] truncate rounded-lg border border-x-accent-border/40 bg-x-accent-soft px-2.5 py-1 text-[11px] font-bold text-x-accent-fg hover:border-x-accent-border"
                     >
                       {b.dropLocation}
                     </button>
@@ -1052,7 +1052,7 @@ function LiveTrafficCockpit({
           </div>
 
           {/* Interactive Google Map Viewport (Explicit height for CF2 + mapId for CF9) */}
-          <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="overflow-hidden rounded-2xl border border-x-border bg-x-surface">
             <div className="h-[380px] w-full sm:h-[460px] lg:h-[600px]">
               <GoogleMap
                 defaultCenter={{ lat: driverPos.lat, lng: driverPos.lng }}
@@ -1095,7 +1095,7 @@ function LiveTrafficCockpit({
             </div>
 
             {/* Map Legend Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 bg-white px-3.5 py-2 text-[11px] text-neutral-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-x-border bg-x-surface px-3.5 py-2 text-[11px] text-x-muted">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="flex items-center gap-1.5 font-semibold">
                   <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />
@@ -1121,17 +1121,17 @@ function LiveTrafficCockpit({
         <div className="space-y-4 lg:col-span-5">
           {/* 50 km Radar Overview Stats */}
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-neutral-200 bg-white p-3.5 dark:border-neutral-800 dark:bg-neutral-950">
-              <div className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+            <div className="rounded-2xl border border-x-border bg-x-surface p-3.5">
+              <div className="text-[11px] font-semibold text-x-muted">
                 {isBn ? 'স্ক্যান এলাকা' : 'Radar Area'}
               </div>
-              <div className="mt-1 font-mono text-xl font-black tabular-nums">50 km</div>
-              <div className="mt-0.5 text-[11px] text-neutral-500">
+              <div className="mt-1 font-mono text-xl font-black text-x-text tabular-nums">50 km</div>
+              <div className="mt-0.5 text-[11px] text-x-muted">
                 {corridors.length} {isBn ? 'করিডোর' : 'corridors'}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
               <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                 {isBn ? 'ফাঁকা লেন' : 'Clear Lanes'}
               </div>
@@ -1147,7 +1147,7 @@ function LiveTrafficCockpit({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-red-200 bg-red-50/50 p-3.5 dark:border-red-900/50 dark:bg-red-950/20">
+            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-3.5">
               <div className="text-[11px] font-semibold text-red-700 dark:text-red-400">
                 {isBn ? 'ভারী জ্যাম' : 'Heavy Zones'}
               </div>
@@ -1166,17 +1166,17 @@ function LiveTrafficCockpit({
 
           {/* Destination Alternative Lanes Comparison (when destination chosen) */}
           {destination && (
-            <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+            <div className="rounded-2xl border border-x-border bg-x-surface p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h2 className="truncate text-sm font-extrabold">
+                  <h2 className="truncate text-sm font-extrabold text-x-text">
                     {isBn ? 'গন্তব্যের বিকল্প লেন বিশ্লেষণ' : 'Destination Lane Comparison'}
                   </h2>
-                  <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">
+                  <p className="truncate text-xs text-x-muted">
                     {destination.name}
                   </p>
                 </div>
-                <label className="flex min-h-[36px] cursor-pointer items-center gap-1.5 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+                <label className="flex min-h-[36px] cursor-pointer items-center gap-1.5 text-xs font-semibold text-x-muted">
                   <input
                     type="checkbox"
                     checked={preferences.avoidTolls}
@@ -1184,25 +1184,25 @@ function LiveTrafficCockpit({
                       lastRouteKeyRef.current = null;
                       onUpdatePreferences({ ...preferences, avoidTolls: e.target.checked });
                     }}
-                    className="h-4 w-4 rounded accent-black dark:accent-white"
+                    className="h-4 w-4 rounded accent-x-accent"
                   />
                   <span>{isBn ? 'টোল এড়ান' : 'Avoid Tolls'}</span>
                 </label>
               </div>
 
               {isComputingRoutes && (
-                <div className="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-center text-xs font-semibold text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900">
+                <div className="mt-3 rounded-xl border border-x-border bg-x-bg p-4 text-center text-xs font-semibold text-x-muted">
                   {isBn ? 'সবচেয়ে ফাঁকা লেন খোঁজা হচ্ছে...' : 'Finding lowest-traffic escape lanes...'}
                 </div>
               )}
 
               {routeError && (
-                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs font-medium text-red-700 dark:text-red-300">
                   <span>{routeError}</span>
                   <button
                     type="button"
                     onClick={() => void runDestinationRouteCheck(true)}
-                    className="shrink-0 font-bold underline"
+                    className="shrink-0 font-bold text-x-accent-fg underline"
                   >
                     {isBn ? 'আবার চেষ্টা' : 'Retry'}
                   </button>
@@ -1221,17 +1221,17 @@ function LiveTrafficCockpit({
                         onClick={() => setSelectedLaneIndex(lane.routeIndex)}
                         className={`w-full rounded-xl border p-3 text-left transition ${
                           isSelected
-                            ? 'border-black bg-neutral-50 ring-1 ring-black dark:border-white dark:bg-neutral-900 dark:ring-white'
-                            : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600'
+                            ? 'border-x-accent-border bg-x-accent-soft ring-1 ring-x-accent-border'
+                            : 'border-x-border bg-x-bg hover:border-x-muted'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <RouteIcon className={`h-4 w-4 shrink-0 ${meta.textClass}`} />
-                              <span className="truncate text-sm font-extrabold">{lane.label}</span>
+                              <span className="truncate text-sm font-extrabold text-x-text">{lane.label}</span>
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-x-muted">
                               <span className={`font-bold ${meta.textClass}`}>{meta.label}</span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">{lane.distanceKm} km</span>
@@ -1243,7 +1243,7 @@ function LiveTrafficCockpit({
                           </div>
 
                           <div className="shrink-0 text-right">
-                            <div className="font-mono text-base font-black tabular-nums">
+                            <div className="font-mono text-base font-black text-x-text tabular-nums">
                               {lane.durationMinutes} min
                             </div>
                             {lane.isRecommendedEscape ? (
@@ -1257,7 +1257,7 @@ function LiveTrafficCockpit({
                                     : 'Fastest Lane'}
                               </span>
                             ) : (
-                              <span className="text-[11px] font-semibold text-neutral-500">
+                              <span className={`text-[11px] font-semibold ${isSelected ? 'text-x-accent-fg' : 'text-x-muted'}`}>
                                 {isSelected
                                   ? isBn
                                     ? 'নির্বাচিত'
@@ -1271,7 +1271,7 @@ function LiveTrafficCockpit({
                         </div>
 
                         {/* Visual Congestion Bar along this lane */}
-                        <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+                        <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-x-border">
                           <div
                             style={{ width: `${lane.clearPercent}%` }}
                             className="bg-emerald-500"
@@ -1288,7 +1288,7 @@ function LiveTrafficCockpit({
                             title={`Heavy Jam ${lane.jamPercent}%`}
                           />
                         </div>
-                        <div className="mt-1 flex justify-between text-[10px] font-mono tabular-nums text-neutral-500">
+                        <div className="mt-1 flex justify-between text-[10px] font-mono tabular-nums text-x-muted">
                           <span>
                             {isBn ? 'ফাঁকা' : 'Clear'} {lane.clearPercent}%
                           </span>
@@ -1308,29 +1308,29 @@ function LiveTrafficCockpit({
           )}
 
           {/* 50 km Corridor Traffic Matrix (Low Traffic vs Heavy Traffic around 50km) */}
-          <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+          <div className="rounded-2xl border border-x-border bg-x-surface p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold">
+              <h2 className="text-sm font-extrabold text-x-text">
                 {isBn ? 'লেন ও করিডোর ট্রাফিক স্ট্যাটাস' : 'Corridor Traffic Radar'}
               </h2>
-              <span className="text-xs font-semibold text-neutral-500">
+              <span className="text-xs font-semibold text-x-muted">
                 {isBn ? 'কম জ্যাম → বেশি জ্যাম' : 'Clearest → Heaviest'}
               </span>
             </div>
 
             {isScanningCorridors && corridors.length === 0 && (
-              <div className="mt-3 py-6 text-center text-xs text-neutral-500">
+              <div className="mt-3 py-6 text-center text-xs text-x-muted">
                 {isBn ? 'রাস্তা ও লেন স্ক্যান হচ্ছে...' : 'Scanning roads and lanes...'}
               </div>
             )}
 
             {corridorError && (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300">
                 <span>{corridorError}</span>
                 <button
                   type="button"
                   onClick={() => void runCorridorScan({ lat: driverPos.lat, lng: driverPos.lng }, true)}
-                  className="shrink-0 font-bold underline"
+                  className="shrink-0 font-bold text-x-accent-fg underline"
                 >
                   {isBn ? 'পুনরায় স্ক্যান' : 'Retry'}
                 </button>
@@ -1345,14 +1345,14 @@ function LiveTrafficCockpit({
                   return (
                     <div
                       key={c.id}
-                      className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800"
+                      className="rounded-xl border border-x-border bg-x-bg p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-extrabold text-black dark:text-white">
+                          <div className="truncate text-xs font-extrabold text-x-text">
                             {isBn ? c.directionLabelBn : c.directionLabelEn}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-x-muted">
                             <span className={`font-bold ${meta.textClass}`}>{meta.label}</span>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono tabular-nums">{c.distanceKm} km</span>
@@ -1368,7 +1368,7 @@ function LiveTrafficCockpit({
                         </div>
                       </div>
 
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-x-border">
                         <div style={{ width: `${congestionFill}%` }} className={`h-full ${meta.barClass}`} />
                       </div>
                     </div>
@@ -1379,11 +1379,11 @@ function LiveTrafficCockpit({
           </div>
 
           {/* Live Notifications & Spoken Advice Feed */}
-          <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+          <div className="rounded-2xl border border-x-border bg-x-surface p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-neutral-500" />
-                <h2 className="text-sm font-extrabold">
+                <AlertTriangle className="h-4 w-4 text-x-accent-fg" />
+                <h2 className="text-sm font-extrabold text-x-text">
                   {isBn ? 'ট্রাফিক নোটিফিকেশন ও ভয়েস পরামর্শ' : 'Traffic Alerts & Escape Feed'}
                 </h2>
               </div>
@@ -1391,7 +1391,7 @@ function LiveTrafficCockpit({
                 <button
                   type="button"
                   onClick={() => setAlerts([])}
-                  className="text-xs font-semibold text-neutral-500 hover:text-black dark:hover:text-white"
+                  className="text-xs font-semibold text-x-accent-fg hover:underline"
                 >
                   {isBn ? 'পরিষ্কার করুন' : 'Clear'}
                 </button>
@@ -1399,7 +1399,7 @@ function LiveTrafficCockpit({
             </div>
 
             {alerts.length === 0 ? (
-              <p className="mt-3 py-4 text-center text-xs text-neutral-500">
+              <p className="mt-3 py-4 text-center text-xs text-x-muted">
                 {driveModeActive
                   ? isBn
                     ? 'ভারী জ্যাম বা দ্রুততর লেন পাওয়া গেলে এখানে নোটিফিকেশন আসবে ও জোরে পড়ে শোনাবে।'
@@ -1422,10 +1422,10 @@ function LiveTrafficCockpit({
                           <div className={`text-xs font-extrabold ${meta.textClass}`}>
                             {item.headline}
                           </div>
-                          <p className="mt-0.5 text-xs font-medium text-neutral-800 dark:text-neutral-200">
+                          <p className="mt-0.5 text-xs font-medium text-x-text">
                             {item.escapeAdvice}
                           </p>
-                          <div className="mt-1 font-mono text-[10px] tabular-nums text-neutral-500">
+                          <div className="mt-1 font-mono text-[10px] tabular-nums text-x-muted">
                             {new Date(item.createdAtMillis).toLocaleTimeString([], {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -1443,7 +1443,7 @@ function LiveTrafficCockpit({
                             });
                           }}
                           aria-label={isBn ? 'আবার শুনুন' : 'Replay voice alert'}
-                          className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-black/10 bg-white/80 text-black hover:bg-white dark:border-white/15 dark:bg-black/60 dark:text-white"
+                          className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-x-border bg-x-surface text-x-accent-fg hover:bg-x-hover"
                         >
                           <Volume2 className="h-4 w-4" />
                         </button>
@@ -1470,12 +1470,12 @@ export function LiveTrafficScreen(props: LiveTrafficScreenProps) {
         <button
           type="button"
           onClick={props.onBack}
-          className="flex min-h-[44px] items-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-bold dark:border-neutral-800"
+          className="flex min-h-[44px] items-center gap-2 rounded-xl border border-x-border bg-x-surface px-4 text-xs font-bold text-x-text hover:border-x-accent-border"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>{isBn ? 'ফিরে যান' : 'Back'}</span>
         </button>
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-sm text-amber-800 dark:text-amber-200">
           <div className="font-extrabold">
             {isBn ? 'Google Maps API Key পাওয়া যায়নি' : 'Google Maps API Key Not Configured'}
           </div>

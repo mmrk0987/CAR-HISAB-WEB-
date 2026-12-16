@@ -27,12 +27,14 @@ import type {
   AppThemeMode,
   AvatarSourceMode,
   ExportFormat,
+  GoogleAuthErrorState,
   TripEntity,
   UserProfile,
 } from '../types/carHisab';
 import { AppStrings, formatDateTimeReadable } from '../i18n/appStrings';
 import { ExportDialog } from '../components/ExportDialog';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import { GoogleAuthDiagnosticCard } from '../components/GoogleAuthDiagnosticCard';
 import { compressAvatarFile } from '../utils/avatarImage';
 
 interface SettingsScreenProps {
@@ -62,9 +64,16 @@ interface SettingsScreenProps {
   cloudUserEmail?: string | null;
   googlePhotoUrl?: string | null;
   isCloudSyncing?: boolean;
+  isGoogleSigningIn?: boolean;
+  googleAuthError?: GoogleAuthErrorState | null;
+  cloudSyncWarning?: string | null;
   isAdminUser?: boolean;
   onOpenAdminPanel?: () => void;
   onSyncToCloud: () => void;
+  onSwitchGoogleAccount?: () => void;
+  onDisconnectGoogleAccount?: () => void;
+  onGoogleRedirectSignIn?: () => void;
+  onClearGoogleAuthError?: () => void;
   onLogout: () => void;
   onToast: (msg: string) => void;
 }
@@ -89,9 +98,16 @@ export function SettingsScreen({
   cloudUserEmail = null,
   googlePhotoUrl = null,
   isCloudSyncing = false,
+  isGoogleSigningIn = false,
+  googleAuthError = null,
+  cloudSyncWarning = null,
   isAdminUser = false,
   onOpenAdminPanel,
   onSyncToCloud,
+  onSwitchGoogleAccount,
+  onDisconnectGoogleAccount,
+  onGoogleRedirectSignIn,
+  onClearGoogleAuthError,
   onLogout,
   onToast,
 }: SettingsScreenProps) {
@@ -190,12 +206,12 @@ export function SettingsScreen({
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-24 pt-4">
-      <h1 className="text-lg font-extrabold">{AppStrings.settingsTitle(language)}</h1>
+      <h1 className="text-lg font-extrabold text-x-text">{AppStrings.settingsTitle(language)}</h1>
 
       {/* Profile Summary Card */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-x-border bg-x-surface p-4">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-black bg-neutral-100 dark:border-white dark:bg-neutral-900">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-x-accent-border bg-x-bg text-x-text">
             {userProfile.profileImageUri && !avatarLoadFailed ? (
               <img
                 src={userProfile.profileImageUri}
@@ -205,17 +221,17 @@ export function SettingsScreen({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <User className="h-6 w-6" />
+              <User className="h-6 w-6 text-x-muted" />
             )}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-extrabold">
+            <div className="truncate text-sm font-extrabold text-x-text">
               {userProfile.driverName || (isBn ? 'ড্রাইভার' : 'Driver')}
             </div>
-            <div className="truncate text-xs text-neutral-500">
-              {userProfile.carName || 'Car Hisab'} {userProfile.carNumber ? `• ${userProfile.carNumber}` : ''}
+            <div className="truncate text-xs text-x-muted">
+              {userProfile.carName || 'Car Hisab'} {userProfile.carNumber ? `· ${userProfile.carNumber}` : ''}
             </div>
-            <div className="truncate text-[11px] text-neutral-500">
+            <div className="truncate text-[11px] text-x-muted">
               {userProfile.driverEmail || userProfile.driverPhone || `ID: ${userProfile.userUniqueKey}`}
             </div>
           </div>
@@ -232,7 +248,7 @@ export function SettingsScreen({
             setEditEmail(userProfile.driverEmail);
             setShowEditProfile(true);
           }}
-          className="shrink-0 rounded-xl bg-black px-3.5 py-2 text-xs font-bold text-white dark:bg-white dark:text-black"
+          className="min-h-[38px] shrink-0 rounded-xl bg-x-accent px-3.5 py-2 text-xs font-bold text-white transition hover:bg-x-accent-hover"
         >
           {isBn ? 'এডিট' : 'Edit'}
         </button>
@@ -243,31 +259,31 @@ export function SettingsScreen({
         <button
           type="button"
           onClick={onOpenAdminPanel}
-          className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border-2 border-black bg-neutral-50 p-4 text-left transition hover:bg-neutral-100 dark:border-white dark:bg-neutral-900 dark:hover:bg-neutral-800"
+          className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border border-x-accent-border/50 bg-x-surface p-4 text-left transition hover:bg-x-hover"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black text-white dark:bg-white dark:text-black">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-x-accent text-white">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-extrabold">
+              <div className="text-sm font-extrabold text-x-text">
                 {isBn ? 'এডমিন কন্ট্রোল প্যানেল' : 'Admin Control Panel'}
               </div>
-              <div className="truncate text-xs text-neutral-600 dark:text-neutral-400">
+              <div className="truncate text-xs text-x-muted">
                 {isBn
                   ? 'সব ইউজার, ট্রিপ, বুকিং, পেমেন্ট ও অথরিটি মেসেজ নিয়ন্ত্রণ করুন'
                   : 'Monitor & manage all users, trips, bookings, payments & messages'}
               </div>
             </div>
           </div>
-          <ChevronRight className="h-5 w-5 shrink-0" />
+          <ChevronRight className="h-5 w-5 shrink-0 text-x-accent-fg" />
         </button>
       )}
 
       {/* Theme Toggle Row */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
-        <div className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-neutral-500">
-          {isBn ? 'থিম (Pure Black & White)' : 'Theme (Pure Black & White)'}
+      <div className="rounded-2xl border border-x-border bg-x-surface p-4">
+        <div className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-x-muted">
+          {isBn ? 'অ্যাপ থিম' : 'Theme'}
         </div>
         <div className="grid grid-cols-3 gap-2">
           {(
@@ -283,10 +299,10 @@ export function SettingsScreen({
                 key={mode}
                 type="button"
                 onClick={() => onThemeModeChange(mode)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-[11px] font-bold transition ${
+                className={`flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-[11px] font-bold transition ${
                   active
-                    ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                    : 'border-neutral-200 text-neutral-600 dark:border-neutral-800 dark:text-neutral-400'
+                    ? 'border-x-accent-border bg-x-accent text-white'
+                    : 'border-x-border-strong bg-x-bg text-x-muted hover:bg-x-hover hover:text-x-text'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -298,15 +314,15 @@ export function SettingsScreen({
       </div>
 
       {/* Language Quick Toggle + Full Selector */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="rounded-2xl border border-x-border bg-x-surface p-4">
         <div className="mb-2.5 flex items-center justify-between">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-x-muted">
             {isBn ? 'ভাষা / Language' : 'Language'}
           </span>
           <button
             type="button"
             onClick={onOpenLanguageSettings}
-            className="inline-flex items-center gap-1 text-xs font-bold underline underline-offset-2"
+            className="inline-flex items-center gap-1 text-xs font-bold text-x-accent-fg hover:underline underline-offset-2"
           >
             <Globe className="h-3.5 w-3.5" />
             <span>{isBn ? 'সব ভাষা দেখুন' : 'All 5 Languages'}</span>
@@ -316,10 +332,10 @@ export function SettingsScreen({
           <button
             type="button"
             onClick={() => onLanguageChange('BANGLA')}
-            className={`rounded-xl border py-2.5 text-xs font-bold ${
+            className={`min-h-[40px] rounded-xl border py-2.5 text-xs font-bold transition ${
               language === 'BANGLA'
-                ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                : 'border-neutral-200 dark:border-neutral-800'
+                ? 'border-x-accent-border bg-x-accent text-white'
+                : 'border-x-border-strong bg-x-bg text-x-text hover:bg-x-hover'
             }`}
           >
             বাংলা (Bangla)
@@ -327,10 +343,10 @@ export function SettingsScreen({
           <button
             type="button"
             onClick={() => onLanguageChange('ENGLISH')}
-            className={`rounded-xl border py-2.5 text-xs font-bold ${
+            className={`min-h-[40px] rounded-xl border py-2.5 text-xs font-bold transition ${
               language === 'ENGLISH'
-                ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                : 'border-neutral-200 dark:border-neutral-800'
+                ? 'border-x-accent-border bg-x-accent text-white'
+                : 'border-x-border-strong bg-x-bg text-x-text hover:bg-x-hover'
             }`}
           >
             English
@@ -339,69 +355,69 @@ export function SettingsScreen({
       </div>
 
       {/* Shortcuts */}
-      <div className="divide-y divide-neutral-200 rounded-2xl border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="divide-y divide-x-border overflow-hidden rounded-2xl border border-x-border bg-x-surface">
         <button
           type="button"
           onClick={() => setShowExportDialog(true)}
-          className="flex w-full items-center justify-between p-4 text-left"
+          className="flex w-full items-center justify-between p-4 text-left transition hover:bg-x-hover"
         >
           <div className="flex items-center gap-3">
-            <Download className="h-5 w-5" />
+            <Download className="h-5 w-5 text-x-accent-fg" />
             <div>
-              <div className="text-sm font-bold">{AppStrings.exportTitle(language)}</div>
-              <div className="text-xs text-neutral-500">PDF & Excel CSV</div>
+              <div className="text-sm font-bold text-x-text">{AppStrings.exportTitle(language)}</div>
+              <div className="text-xs text-x-muted">PDF & Excel CSV</div>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-neutral-400" />
+          <ChevronRight className="h-4 w-4 text-x-muted" />
         </button>
 
         <button
           type="button"
           onClick={onOpenVehicleDocs}
-          className="flex w-full items-center justify-between p-4 text-left"
+          className="flex w-full items-center justify-between p-4 text-left transition hover:bg-x-hover"
         >
           <div className="flex items-center gap-3">
-            <FileText className="h-5 w-5" />
+            <FileText className="h-5 w-5 text-x-accent-fg" />
             <div>
-              <div className="text-sm font-bold">{AppStrings.vehicleDocsTitle(language)}</div>
-              <div className="text-xs text-neutral-500">
+              <div className="text-sm font-bold text-x-text">{AppStrings.vehicleDocsTitle(language)}</div>
+              <div className="text-xs text-x-muted">
                 {isBn ? 'ট্যাক্স, ফিটনেস ও মবিল ট্র্যাকিং' : 'Documents & Mobil Service'}
               </div>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-neutral-400" />
+          <ChevronRight className="h-4 w-4 text-x-muted" />
         </button>
 
         <button
           type="button"
           onClick={onOpenBookings}
-          className="flex w-full items-center justify-between p-4 text-left"
+          className="flex w-full items-center justify-between p-4 text-left transition hover:bg-x-hover"
         >
           <div className="flex items-center gap-3">
-            <CalendarDays className="h-5 w-5" />
+            <CalendarDays className="h-5 w-5 text-x-accent-fg" />
             <div>
-              <div className="text-sm font-bold">{AppStrings.bookingsTitle(language)}</div>
-              <div className="text-xs text-neutral-500">
+              <div className="text-sm font-bold text-x-text">{AppStrings.bookingsTitle(language)}</div>
+              <div className="text-xs text-x-muted">
                 {isBn ? 'অগ্রিম ট্রিপ ডায়েরি ও ভাড়া' : 'Advance trips & dues'}
               </div>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-neutral-400" />
+          <ChevronRight className="h-4 w-4 text-x-muted" />
         </button>
 
         <button
           type="button"
           onClick={onOpenSubscription}
-          className="flex w-full items-center justify-between p-4 text-left"
+          className="flex w-full items-center justify-between p-4 text-left transition hover:bg-x-hover"
         >
           <div className="flex items-center gap-3">
-            <Star className="h-5 w-5" />
+            <Star className="h-5 w-5 text-x-accent-fg" />
             <div>
-              <div className="text-sm font-bold">{AppStrings.subscriptionTitle(language)}</div>
-              <div className="text-xs text-neutral-500">{userProfile.currentPlanName}</div>
+              <div className="text-sm font-bold text-x-text">{AppStrings.subscriptionTitle(language)}</div>
+              <div className="text-xs text-x-muted">{userProfile.currentPlanName}</div>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-neutral-400" />
+          <ChevronRight className="h-4 w-4 text-x-muted" />
         </button>
       </div>
 
@@ -409,16 +425,16 @@ export function SettingsScreen({
       <PWAInstallButton language={language} variant="card" />
 
       {/* Backup & Cloud Sync Card */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="rounded-2xl border border-x-border bg-x-surface p-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="text-sm font-extrabold">
+          <div className="text-sm font-extrabold text-x-text">
             {isBn ? 'ক্লাউড সিঙ্ক ও ব্যাকআপ' : 'Cloud Sync & Backup'}
           </div>
-          <span className="rounded border border-neutral-300 px-2 py-0.5 text-[10px] font-bold dark:border-neutral-700">
+          <span className={`text-[11px] font-bold ${cloudUserEmail ? 'text-x-accent-fg' : 'text-x-muted'}`}>
             {cloudUserEmail ? (isBn ? 'Firestore যুক্ত' : 'Firestore Connected') : isBn ? 'অফলাইন' : 'Local Only'}
           </span>
         </div>
-        <p className="mt-1 text-xs text-neutral-500">
+        <p className="mt-1 text-xs text-x-muted">
           {cloudUserEmail
             ? `${isBn ? 'ক্লাউড একাউন্ট:' : 'Cloud account:'} ${cloudUserEmail}`
             : isBn
@@ -426,29 +442,79 @@ export function SettingsScreen({
               : 'Connect Google to sync trips and bookings to Firebase Firestore'}
         </p>
 
+        {cloudSyncWarning && (
+          <div className="mt-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+            {cloudSyncWarning}
+          </div>
+        )}
+
         <button
           type="button"
-          disabled={isCloudSyncing}
+          disabled={isCloudSyncing || isGoogleSigningIn}
           onClick={onSyncToCloud}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-black bg-white py-2.5 text-xs font-extrabold text-black hover:bg-neutral-100 disabled:opacity-60 dark:border-white dark:bg-black dark:text-white dark:hover:bg-neutral-900"
+          className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-x-accent-border bg-x-accent-soft py-2.5 text-xs font-extrabold text-x-accent-fg transition hover:border-x-text disabled:opacity-60"
         >
           <Cloud className="h-4 w-4" />
           <span>
-            {isCloudSyncing
+            {isGoogleSigningIn
               ? isBn
-                ? 'সিঙ্ক হচ্ছে...'
-                : 'Syncing...'
-              : cloudUserEmail
+                ? 'Google-এ সংযোগ হচ্ছে...'
+                : 'Connecting to Google...'
+              : isCloudSyncing
                 ? isBn
-                  ? 'এখনই ফায়ারস্টোরে সিঙ্ক করুন'
-                  : 'Sync Now to Firestore'
-                : isBn
-                  ? 'Google দিয়ে ক্লাউড সিঙ্ক চালু করুন'
-                  : 'Connect Google Cloud Sync'}
+                  ? 'সিঙ্ক হচ্ছে...'
+                  : 'Syncing...'
+                : cloudUserEmail
+                  ? isBn
+                    ? 'এখনই ফায়ারস্টোরে সিঙ্ক করুন'
+                    : 'Sync Now to Firestore'
+                  : isBn
+                    ? 'Google দিয়ে ক্লাউড সিঙ্ক চালু করুন'
+                    : 'Connect Google Cloud Sync'}
           </span>
         </button>
 
-        <p className="mt-3 text-[11px] text-neutral-500">
+        {cloudUserEmail && (onSwitchGoogleAccount || onDisconnectGoogleAccount) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {onSwitchGoogleAccount && (
+              <button
+                type="button"
+                disabled={isGoogleSigningIn}
+                onClick={onSwitchGoogleAccount}
+                className="min-h-[40px] flex-1 rounded-xl border border-x-border-strong bg-x-bg px-3 py-2 text-xs font-bold text-x-text transition hover:bg-x-hover disabled:opacity-60"
+              >
+                {isBn ? 'অন্য Google একাউন্ট' : 'Switch Google Account'}
+              </button>
+            )}
+            {onDisconnectGoogleAccount && (
+              <button
+                type="button"
+                disabled={isGoogleSigningIn}
+                onClick={onDisconnectGoogleAccount}
+                className="min-h-[40px] flex-1 rounded-xl border border-x-border-strong bg-x-bg px-3 py-2 text-xs font-bold text-x-text transition hover:bg-x-hover disabled:opacity-60"
+              >
+                {isBn ? 'ক্লাউড সিঙ্ক বিচ্ছিন্ন' : 'Disconnect Cloud'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {googleAuthError && (
+          <div className="mt-3">
+            <GoogleAuthDiagnosticCard
+              language={language}
+              error={googleAuthError}
+              isSigningIn={isGoogleSigningIn}
+              onRetry={onSyncToCloud}
+              onTryRedirect={onGoogleRedirectSignIn}
+              onDismiss={() => {
+                onClearGoogleAuthError?.();
+              }}
+            />
+          </div>
+        )}
+
+        <p className="mt-3 text-[11px] text-x-muted">
           {lastBackupTime > 0
             ? `${isBn ? 'সর্বশেষ ব্যাকআপ:' : 'Last backup:'} ${formatDateTimeReadable(lastBackupTime)}`
             : isBn
@@ -459,7 +525,7 @@ export function SettingsScreen({
           <button
             type="button"
             onClick={onExportBackupJson}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-black py-2.5 text-xs font-bold text-white dark:bg-white dark:text-black"
+            className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-x-accent py-2.5 text-xs font-bold text-white transition hover:bg-x-accent-hover"
           >
             <HardDriveDownload className="h-4 w-4" />
             <span>{isBn ? 'ব্যাকআপ ডাউনলোড' : 'Download Backup'}</span>
@@ -467,9 +533,9 @@ export function SettingsScreen({
           <button
             type="button"
             onClick={() => backupInputRef.current?.click()}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-300 py-2.5 text-xs font-bold dark:border-neutral-700"
+            className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-x-border-strong bg-x-bg py-2.5 text-xs font-bold text-x-text transition hover:bg-x-hover"
           >
-            <HardDriveUpload className="h-4 w-4" />
+            <HardDriveUpload className="h-4 w-4 text-x-accent-fg" />
             <span>{isBn ? 'রিস্টোর করুন' : 'Restore File'}</span>
           </button>
           <input
@@ -486,7 +552,7 @@ export function SettingsScreen({
       <button
         type="button"
         onClick={onLogout}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-black py-3 text-sm font-extrabold hover:bg-neutral-100 dark:border-white/40 dark:hover:bg-neutral-900"
+        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-red-500/40 bg-x-surface py-3 text-sm font-extrabold text-red-500 transition hover:bg-red-500/10"
       >
         <LogOut className="h-4 w-4" />
         <span>{isBn ? 'লগআউট করুন' : 'Log Out'}</span>
@@ -504,24 +570,28 @@ export function SettingsScreen({
             setVersionTapCount(next);
           }
         }}
-        className="block w-full py-2 text-center text-[11px] text-neutral-500"
+        className="block w-full py-2 text-center text-[11px] text-x-muted"
       >
         {isBn ? 'ভার্সন ৫.২ (MMRK স্পেশাল এডিশন)' : 'Version 5.2 (MMRK Special Edition)'}
       </button>
 
       {/* Edit Profile Modal */}
       {showEditProfile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-neutral-300 bg-white p-5 text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
-              <h2 className="text-base font-bold">{AppStrings.editCarInfo(language)}</h2>
-              <button type="button" onClick={() => setShowEditProfile(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+            <div className="flex items-center justify-between border-b border-x-border pb-3">
+              <h2 className="text-base font-bold text-x-text">{AppStrings.editCarInfo(language)}</h2>
+              <button
+                type="button"
+                onClick={() => setShowEditProfile(false)}
+                className="rounded-lg p-1 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="mt-4 flex flex-col items-center gap-2">
-              <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-black bg-neutral-100 dark:border-white dark:bg-neutral-900">
+              <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-x-accent-border bg-x-surface">
                 {userProfile.profileImageUri && !avatarLoadFailed ? (
                   <img
                     src={userProfile.profileImageUri}
@@ -531,7 +601,7 @@ export function SettingsScreen({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <User className="h-8 w-8" />
+                  <User className="h-8 w-8 text-x-muted" />
                 )}
               </div>
               <div className="flex flex-wrap justify-center gap-2">
@@ -539,7 +609,7 @@ export function SettingsScreen({
                   type="button"
                   disabled={isSavingPhoto}
                   onClick={() => photoInputRef.current?.click()}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-x-border-strong bg-x-surface px-3 py-1.5 text-xs font-bold text-x-text transition hover:border-x-accent-border hover:text-x-accent-fg disabled:opacity-60"
                 >
                   <Camera className="h-3.5 w-3.5" />
                   <span>
@@ -559,7 +629,7 @@ export function SettingsScreen({
                     onClick={() => {
                       void handleRemovePhoto();
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-x-border-strong bg-x-surface px-3 py-1.5 text-xs font-bold text-x-muted transition hover:border-red-500/50 hover:text-red-500 disabled:opacity-60"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>{isBn ? 'মুছুন' : 'Remove'}</span>
@@ -572,7 +642,7 @@ export function SettingsScreen({
                     onClick={() => {
                       void handleRestoreGooglePhoto();
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-x-border-strong bg-x-surface px-3 py-1.5 text-xs font-bold text-x-accent-fg transition hover:bg-x-hover disabled:opacity-60"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>{isBn ? 'Google ছবি' : 'Use Google Photo'}</span>
@@ -595,39 +665,39 @@ export function SettingsScreen({
                 value={editDriverName}
                 onChange={(e) => setEditDriverName(e.target.value)}
                 placeholder={AppStrings.driverName(language)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <input
                 value={editCarName}
                 onChange={(e) => setEditCarName(e.target.value)}
                 placeholder={AppStrings.carName(language)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <div className="grid grid-cols-2 gap-2.5">
                 <input
                   value={editCarModel}
                   onChange={(e) => setEditCarModel(e.target.value)}
                   placeholder={AppStrings.carModel(language)}
-                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
                 <input
                   value={editCarNumber}
                   onChange={(e) => setEditCarNumber(e.target.value)}
                   placeholder={AppStrings.carNumber(language)}
-                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
               </div>
               <input
                 value={editPhone}
                 onChange={(e) => setEditPhone(e.target.value)}
                 placeholder={AppStrings.phone(language)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <input
                 value={editEmail}
                 onChange={(e) => setEditEmail(e.target.value)}
                 placeholder={AppStrings.email(language)}
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
               <button
                 type="button"
@@ -642,7 +712,7 @@ export function SettingsScreen({
                   );
                   setShowEditProfile(false);
                 }}
-                className="w-full rounded-xl bg-black py-2.5 text-sm font-bold text-white dark:bg-white dark:text-black"
+                className="min-h-[44px] w-full rounded-xl bg-x-accent py-2.5 text-sm font-bold text-white transition hover:bg-x-accent-hover"
               >
                 {isBn ? 'সংরক্ষণ করুন' : 'Save'}
               </button>
@@ -653,14 +723,18 @@ export function SettingsScreen({
 
       {/* Secret Admin Key Generator Modal */}
       {showAdminGenerator && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-neutral-300 bg-white p-5 text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+            <div className="flex items-center justify-between border-b border-x-border pb-3">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4" />
-                <h2 className="text-sm font-bold">Admin Key Generator</h2>
+                <KeyRound className="h-4 w-4 text-x-accent-fg" />
+                <h2 className="text-sm font-bold text-x-text">Admin Key Generator</h2>
               </div>
-              <button type="button" onClick={() => setShowAdminGenerator(false)}>
+              <button
+                type="button"
+                onClick={() => setShowAdminGenerator(false)}
+                className="rounded-lg p-1 text-x-muted transition hover:bg-x-hover hover:text-x-text"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -672,7 +746,7 @@ export function SettingsScreen({
                   value={adminMasterPin}
                   onChange={(e) => setAdminMasterPin(e.target.value)}
                   placeholder="Master PIN"
-                  className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
+                  className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2.5 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
                 />
                 <button
                   type="button"
@@ -683,7 +757,7 @@ export function SettingsScreen({
                       onToast('Invalid Master PIN');
                     }
                   }}
-                  className="w-full rounded-xl bg-black py-2 text-xs font-bold text-white dark:bg-white dark:text-black"
+                  className="min-h-[42px] w-full rounded-xl bg-x-accent py-2 text-xs font-bold text-white transition hover:bg-x-accent-hover"
                 >
                   Unlock Generator
                 </button>
@@ -701,15 +775,19 @@ export function SettingsScreen({
                       key={code}
                       type="button"
                       onClick={() => setGeneratedKey(code)}
-                      className="rounded-xl border border-neutral-300 py-2 text-xs font-bold hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                      className={`min-h-[38px] rounded-xl border py-2 text-xs font-bold transition ${
+                        generatedKey === code
+                          ? 'border-x-accent-border bg-x-accent text-white'
+                          : 'border-x-border-strong bg-x-surface text-x-text hover:bg-x-hover'
+                      }`}
                     >
                       {lbl}
                     </button>
                   ))}
                 </div>
                 {generatedKey && (
-                  <div className="flex items-center justify-between rounded-xl border border-black bg-neutral-100 px-3 py-2 dark:border-white/40 dark:bg-neutral-900">
-                    <span className="font-mono text-sm font-bold">{generatedKey}</span>
+                  <div className="flex items-center justify-between rounded-xl border border-x-accent-border bg-x-accent-soft px-3 py-2 text-x-text">
+                    <span className="font-mono text-sm font-bold text-x-accent-fg">{generatedKey}</span>
                     <button
                       type="button"
                       onClick={async () => {
@@ -720,6 +798,7 @@ export function SettingsScreen({
                           onToast(generatedKey);
                         }
                       }}
+                      className="rounded-lg p-1 text-x-accent-fg transition hover:bg-x-hover"
                     >
                       <Copy className="h-4 w-4" />
                     </button>

@@ -109,40 +109,46 @@ export function AllTripsScreen({
     return (
       <div
         key={trip.id}
-        className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950"
+        className="rounded-2xl border border-x-border bg-x-surface p-4"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <Car className="h-4 w-4 shrink-0" />
-            <span className="truncate text-sm font-bold">{trip.place}</span>
+            <Car className="h-4 w-4 shrink-0 text-x-accent-fg" />
+            <span className="truncate text-sm font-bold text-x-text">{trip.place}</span>
           </div>
-          <span className="shrink-0 text-[11px] text-neutral-500">{trip.dateString}</span>
+          <span className="shrink-0 text-[11px] text-x-muted">{trip.dateString}</span>
         </div>
 
         {trip.description && (
-          <p className="mt-1.5 line-clamp-2 text-xs text-neutral-600 dark:text-neutral-400">
+          <p className="mt-1.5 line-clamp-2 text-xs text-x-muted">
             {trip.description}
           </p>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2.5 dark:border-neutral-900">
-          <div className="text-xs">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-x-border pt-2.5">
+          <div className="text-xs text-x-text">
             <span className="font-semibold tabular-nums">
               {isBn ? 'ভাড়া:' : 'Rent:'} {formatTaka(trip.rent)}
             </span>
+            {(trip.driverCommissionPercent > 0 || trip.driverCommissionAmount > 0) && (
+              <span className="ml-2 text-x-muted tabular-nums">
+                · {isBn ? 'কমিশন' : 'Comm'} ({trip.driverCommissionPercent}%): −
+                {formatTaka(trip.driverCommissionAmount)}
+              </span>
+            )}
             {trip.kmDriven > 0 && (
-              <span className="ml-2 text-neutral-500 tabular-nums">
-                • {trip.kmDriven.toFixed(1)} {isBn ? 'কিমি' : 'km'}
+              <span className="ml-2 text-x-muted tabular-nums">
+                · {trip.kmDriven.toFixed(1)} {isBn ? 'কিমি' : 'km'}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-1.5">
             <span
-              className={`rounded-lg px-2.5 py-1 text-xs font-extrabold tabular-nums ${
+              className={`rounded-lg border px-2.5 py-1 text-xs font-extrabold tabular-nums ${
                 isProfit
-                  ? 'bg-black text-white dark:bg-white dark:text-black'
-                  : 'border border-black text-black dark:border-white dark:text-white'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400'
               }`}
             >
               {isProfit
@@ -152,14 +158,14 @@ export function AllTripsScreen({
             <button
               type="button"
               onClick={() => setTripToEdit(trip)}
-              className="rounded-lg border border-neutral-200 p-1.5 hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-900"
+              className="rounded-lg border border-x-border p-1.5 text-x-accent-fg hover:bg-x-hover"
             >
               <Edit3 className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setTripToDelete(trip)}
-              className="rounded-lg border border-neutral-200 p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-black dark:border-neutral-800 dark:hover:bg-neutral-900 dark:hover:text-white"
+              className="rounded-lg border border-x-border p-1.5 text-x-muted hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -181,20 +187,20 @@ export function AllTripsScreen({
                 if (selectedMonth !== null) setSelectedMonth(null);
                 else setSelectedYear(null);
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-x-border bg-x-surface text-x-text transition hover:border-x-accent-border"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
           )}
           <div>
-            <h1 className="text-lg font-extrabold">
+            <h1 className="text-lg font-extrabold text-x-text">
               {selectedMonth !== null
                 ? selectedMonthName
                 : selectedYear !== null
                   ? `${selectedYear}`
                   : AppStrings.allTripsTitle(language)}
             </h1>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+            <p className="text-[11px] text-x-muted">
               {isBn
                 ? `মোট সংরক্ষিত ট্রিপ: ${allTrips.length} টি`
                 : `Total saved trips: ${allTrips.length}`}
@@ -205,7 +211,7 @@ export function AllTripsScreen({
         <button
           type="button"
           onClick={() => setShowExportDialog(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-black px-3.5 py-2 text-xs font-bold text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-x-accent px-3.5 py-2 text-xs font-bold text-white transition hover:bg-x-accent-hover"
         >
           <Download className="h-3.5 w-3.5" />
           <span>{isBn ? 'এক্সপোর্ট' : 'Export'}</span>
@@ -215,7 +221,7 @@ export function AllTripsScreen({
       {/* Global Search (Root or Year View) */}
       {selectedMonth === null && (
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-x-muted" />
           <input
             type="text"
             value={globalSearch}
@@ -223,13 +229,13 @@ export function AllTripsScreen({
             placeholder={
               isBn ? 'তারিখ (০৫ মে), মাস বা গন্তব্য খুঁজুন...' : 'Search by date, month, or destination...'
             }
-            className="w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-10 text-sm outline-none focus:border-black dark:border-neutral-800 dark:bg-neutral-950 dark:focus:border-white"
+            className="w-full rounded-xl border border-x-border-strong bg-x-surface py-2.5 pl-10 pr-10 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
           />
           {globalSearch && (
             <button
               type="button"
               onClick={() => setGlobalSearch('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-x-muted hover:text-x-text"
             >
               <X className="h-4 w-4" />
             </button>
@@ -240,12 +246,12 @@ export function AllTripsScreen({
       {/* Search Results View */}
       {globalSearch.trim() !== '' && selectedMonth === null ? (
         <div className="space-y-3">
-          <div className="text-xs font-bold text-neutral-500">
+          <div className="text-xs font-bold text-x-muted">
             {isBn ? `খুঁজে পাওয়া গেছে: ${globalResults.length} টি` : `Found: ${globalResults.length} trips`}
           </div>
           {globalResults.length === 0 ? (
-            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 py-12 text-center dark:border-neutral-800 dark:bg-neutral-950">
-              <p className="text-sm font-bold">{AppStrings.noTripsFound(language)}</p>
+            <div className="rounded-2xl border border-x-border bg-x-surface py-12 text-center">
+              <p className="text-sm font-bold text-x-text">{AppStrings.noTripsFound(language)}</p>
             </div>
           ) : (
             globalResults.map(renderTripCard)
@@ -254,10 +260,10 @@ export function AllTripsScreen({
       ) : selectedYear === null ? (
         /* Level 0: Year Folders */
         yearGroups.length === 0 ? (
-          <div className="rounded-2xl border border-neutral-200 bg-neutral-50 py-14 text-center dark:border-neutral-800 dark:bg-neutral-950">
-            <FolderOpen className="mx-auto h-10 w-10 text-neutral-400" />
-            <h3 className="mt-3 text-sm font-bold">{AppStrings.noTripsFound(language)}</h3>
-            <p className="mt-1 text-xs text-neutral-500">{AppStrings.noTripsSub(language)}</p>
+          <div className="rounded-2xl border border-x-border bg-x-surface py-14 text-center">
+            <FolderOpen className="mx-auto h-10 w-10 text-x-muted" />
+            <h3 className="mt-3 text-sm font-bold text-x-text">{AppStrings.noTripsFound(language)}</h3>
+            <p className="mt-1 text-xs text-x-muted">{AppStrings.noTripsSub(language)}</p>
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -268,21 +274,21 @@ export function AllTripsScreen({
                   key={year}
                   type="button"
                   onClick={() => setSelectedYear(year)}
-                  className="flex w-full items-center justify-between rounded-2xl border border-neutral-200 bg-white p-4 text-left transition hover:border-black dark:border-neutral-800 dark:bg-neutral-950 dark:hover:border-white/60"
+                  className="flex w-full items-center justify-between rounded-2xl border border-x-border bg-x-surface p-4 text-left transition hover:border-x-accent-border"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-black text-white dark:bg-white dark:text-black">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-x-accent text-white">
                       <Folder className="h-5 w-5" />
                     </div>
                     <div>
-                      <div className="text-base font-extrabold tabular-nums">{year}</div>
-                      <div className="text-xs text-neutral-500">
-                        {list.length} {isBn ? 'টি ট্রিপ' : 'trips'} •{' '}
+                      <div className="text-base font-extrabold text-x-text tabular-nums">{year}</div>
+                      <div className="text-xs text-x-muted">
+                        {list.length} {isBn ? 'টি ট্রিপ' : 'trips'} ·{' '}
                         {isBn ? 'নীট লাভ:' : 'Profit:'} {formatTaka(profit)}
                       </div>
                     </div>
                   </div>
-                  <ChevronRight className="h-5 w-5 text-neutral-400" />
+                  <ChevronRight className="h-5 w-5 text-x-muted" />
                 </button>
               );
             })}
@@ -299,22 +305,22 @@ export function AllTripsScreen({
                 key={monthIdx}
                 type="button"
                 onClick={() => setSelectedMonth(monthIdx)}
-                className="flex w-full items-center justify-between rounded-2xl border border-neutral-200 bg-white p-4 text-left transition hover:border-black dark:border-neutral-800 dark:bg-neutral-950 dark:hover:border-white/60"
+                className="flex w-full items-center justify-between rounded-2xl border border-x-border bg-x-surface p-4 text-left transition hover:border-x-accent-border"
               >
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-neutral-300 bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-x-border bg-x-bg text-x-accent-fg">
                     <FolderOpen className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="text-sm font-extrabold">
+                    <div className="text-sm font-extrabold text-x-text">
                       {label} {selectedYear}
                     </div>
-                    <div className="text-xs text-neutral-500 tabular-nums">
-                      {list.length} {isBn ? 'টি ট্রিপ' : 'trips'} • {formatTaka(profit)}
+                    <div className="text-xs text-x-muted tabular-nums">
+                      {list.length} {isBn ? 'টি ট্রিপ' : 'trips'} · {formatTaka(profit)}
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="h-5 w-5 text-neutral-400" />
+                <ChevronRight className="h-5 w-5 text-x-muted" />
               </button>
             );
           })}
@@ -322,17 +328,27 @@ export function AllTripsScreen({
       ) : (
         /* Level 2: Trips inside Month */
         <div className="space-y-3">
-          <div className="rounded-2xl border border-black bg-neutral-50 p-4 dark:border-white/30 dark:bg-neutral-950">
-            <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-x-border bg-x-surface p-4">
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <div className="text-[11px] text-neutral-500">{isBn ? 'মোট ভাড়া' : 'Total Rent'}</div>
-                <div className="text-base font-extrabold tabular-nums">
+                <div className="text-[11px] text-x-muted">{isBn ? 'মোট ভাড়া' : 'Total Rent'}</div>
+                <div className="text-base font-extrabold text-x-text tabular-nums">
                   {formatTaka(tripsInSelectedMonth.reduce((s, t) => s + t.rent, 0))}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-neutral-500">{isBn ? 'নীট প্রফিট' : 'Net Profit'}</div>
-                <div className="text-base font-extrabold tabular-nums">
+                <div className="text-[11px] text-x-muted">
+                  {isBn ? 'ড্রাইভার কমিশন' : 'Driver Comm.'}
+                </div>
+                <div className="text-base font-extrabold text-x-text tabular-nums">
+                  {formatTaka(
+                    tripsInSelectedMonth.reduce((s, t) => s + (t.driverCommissionAmount || 0), 0),
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-x-muted">{isBn ? 'নীট প্রফিট' : 'Net Profit'}</div>
+                <div className="text-base font-extrabold text-x-accent-fg tabular-nums">
                   {formatTaka(tripsInSelectedMonth.reduce((s, t) => s + t.profit, 0))}
                 </div>
               </div>
@@ -341,7 +357,7 @@ export function AllTripsScreen({
               <button
                 type="button"
                 onClick={() => setShowExportDialog(true)}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-black py-2.5 text-xs font-bold text-white dark:bg-white dark:text-black"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-x-accent py-2.5 text-xs font-bold text-white transition hover:bg-x-accent-hover"
               >
                 <Download className="h-4 w-4" />
                 <span>
@@ -354,19 +370,19 @@ export function AllTripsScreen({
           </div>
 
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-x-muted" />
             <input
               type="text"
               value={monthSearch}
               onChange={(e) => setMonthSearch(e.target.value)}
               placeholder={isBn ? 'গন্তব্য বা স্থান খুঁজুন...' : 'Filter destination...'}
-              className="w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-black dark:border-neutral-800 dark:bg-neutral-950 dark:focus:border-white"
+              className="w-full rounded-xl border border-x-border-strong bg-x-surface py-2.5 pl-10 pr-3 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
             />
           </div>
 
           {tripsInSelectedMonth.length === 0 ? (
-            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 py-12 text-center dark:border-neutral-800 dark:bg-neutral-950">
-              <p className="text-sm font-bold">
+            <div className="rounded-2xl border border-x-border bg-x-surface py-12 text-center">
+              <p className="text-sm font-bold text-x-text">
                 {isBn ? 'এই মাসে কোনো ট্রিপ এন্ট্রি নেই' : 'No trip entries found in this month'}
               </p>
             </div>
@@ -379,11 +395,11 @@ export function AllTripsScreen({
       {/* Delete Confirm Dialog */}
       {tripToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-neutral-300 bg-white p-5 text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
+          <div className="w-full max-w-sm rounded-2xl border border-x-border bg-x-surface p-5 text-x-text">
             <h2 className="text-base font-bold">
               {isBn ? 'ট্রিপ মুছে ফেলবেন?' : 'Delete Trip?'}
             </h2>
-            <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+            <p className="mt-2 text-xs text-x-muted">
               {isBn
                 ? `আপনি কি নিশ্চিত যে '${tripToDelete.place}' ট্রিপটি মুছে ফেলতে চান?`
                 : `Are you sure you want to delete '${tripToDelete.place}'?`}
@@ -392,7 +408,7 @@ export function AllTripsScreen({
               <button
                 type="button"
                 onClick={() => setTripToDelete(null)}
-                className="flex-1 rounded-xl border border-neutral-300 py-2 text-xs font-bold dark:border-neutral-700"
+                className="flex-1 rounded-xl border border-x-border-strong bg-x-bg py-2 text-xs font-bold text-x-text transition hover:bg-x-hover"
               >
                 {isBn ? 'বাতিল' : 'Cancel'}
               </button>
@@ -402,7 +418,7 @@ export function AllTripsScreen({
                   onDeleteTrip(tripToDelete);
                   setTripToDelete(null);
                 }}
-                className="flex-1 rounded-xl bg-black py-2 text-xs font-bold text-white dark:bg-white dark:text-black"
+                className="flex-1 rounded-xl bg-red-600 py-2 text-xs font-bold text-white transition hover:bg-red-700"
               >
                 {isBn ? 'মুছুন' : 'Delete'}
               </button>

@@ -24,13 +24,13 @@ export function LanguageSelectScreen({
   onContinue,
 }: LanguageSelectScreenProps) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-white px-5 py-8 text-black dark:bg-black dark:text-white">
-      <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-x-bg px-5 py-8 text-x-text">
+      <div className="w-full max-w-md rounded-2xl border border-x-border bg-x-surface p-6">
         {isSettingsMode && (
           <button
             type="button"
             onClick={onContinue}
-            className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-black dark:text-neutral-400 dark:hover:text-white"
+            className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-x-accent-fg hover:opacity-80"
           >
             <ArrowLeft className="h-4 w-4" />
             {selectedLanguage === 'BANGLA' ? 'ফিরে যান' : 'Back'}
@@ -38,11 +38,11 @@ export function LanguageSelectScreen({
         )}
 
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-neutral-300 bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-x-border bg-x-bg text-x-accent-fg">
             <Globe className="h-7 w-7" />
           </div>
-          <h1 className="text-xl font-extrabold">{AppStrings.selectLanguage(selectedLanguage)}</h1>
-          <p className="mt-1.5 text-xs text-neutral-600 dark:text-neutral-400">
+          <h1 className="text-xl font-extrabold text-x-text">{AppStrings.selectLanguage(selectedLanguage)}</h1>
+          <p className="mt-1.5 text-xs text-x-muted">
             {AppStrings.languageSubtitle(selectedLanguage)}
           </p>
         </div>
@@ -57,23 +57,23 @@ export function LanguageSelectScreen({
                 onClick={() => onSelectLanguage(item.code)}
                 className={`flex w-full items-center justify-between rounded-xl border px-4 py-3.5 text-left transition ${
                   active
-                    ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                    : 'border-neutral-200 bg-neutral-50 text-black hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white dark:hover:border-neutral-600'
+                    ? 'border-x-accent-border bg-x-accent-soft text-x-text'
+                    : 'border-x-border bg-x-bg text-x-text hover:border-x-muted'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <span
                     className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-extrabold ${
                       active
-                        ? 'bg-white text-black dark:bg-black dark:text-white'
-                        : 'border border-neutral-300 bg-white text-black dark:border-neutral-700 dark:bg-black dark:text-white'
+                        ? 'bg-x-accent text-white'
+                        : 'border border-x-border bg-x-surface text-x-muted'
                     }`}
                   >
                     {item.nativeTag}
                   </span>
                   <span className="text-sm font-bold">{item.labelFn(selectedLanguage)}</span>
                 </div>
-                {active && <CheckCircle2 className="h-5 w-5" />}
+                {active && <CheckCircle2 className="h-5 w-5 text-x-accent-fg" />}
               </button>
             );
           })}
@@ -82,7 +82,7 @@ export function LanguageSelectScreen({
         <button
           type="button"
           onClick={onContinue}
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-black py-3.5 text-sm font-bold text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-x-accent py-3.5 text-sm font-bold text-white transition hover:bg-x-accent-hover"
         >
           <span>{AppStrings.continueBtn(selectedLanguage)}</span>
           <ArrowRight className="h-4 w-4" />

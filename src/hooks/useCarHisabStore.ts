@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
 import type {
   AdminMessageEntity,
   AppLanguage,
@@ -11,6 +18,7 @@ import type {
   DashboardStats,
   DriveTrafficPreferences,
   ExportFormat,
+  GoogleAuthErrorState,
   MobilServiceInfo,
   MonthlySummaryData,
   TripEntity,
@@ -19,12 +27,23 @@ import type {
   VehicleDocuments,
 } from '../types/carHisab';
 import { ENGLISH_MONTHS, formatDateDdMmmYyyy } from '../i18n/appStrings';
-import { localStorageRepo } from '../services/storage';
+import {
+  createDefaultDocuments,
+  createDefaultMobilService,
+  createDefaultProfile,
+  localStorageRepo,
+} from '../services/storage';
 import { exportTripsToCsv, exportTripsToPdfPrint } from '../services/exportManager';
-import { auth, googleProvider, isQuotaExceededMessage } from '../firebase';
-import { firestoreSync } from '../services/firestoreSync';
+import { auth, authPersistenceReady, googleProvider, isQuotaExceededMessage } from '../firebase';
+import { firestoreSync, type CloudAvatarState } from '../services/firestoreSync';
 import { adminFirestore, isVerifiedAdminUser } from '../services/adminFirestore';
 import { isValidCompressedAvatarDataUrl } from '../utils/avatarImage';
+import { computeTripFinancials } from '../utils/tripMath';
+import {
+  formatGoogleAuthError,
+  isBenignGoogleAuthCancellation,
+  isEmbeddedIframe,
+} from '../utils/googleAuthError';
 
 export function parseDateStringToMillis(dateStr: string): number {
   const trimmed = dateStr.trim();
@@ -144,6 +163,16 @@ export function validateTrip(trip: TripEntity): string | null {
   if (!Number.isFinite(trip.rent) || trip.rent < 0) {
     return 'সঠিক ভাড়ার পরিমাণ দিন (Rent cannot be negative).';
   }
+  if (
+    !Number.isFinite(trip.driverCommissionPercent) ||
+    trip.driverCommissionPercent < 0 ||
+    trip.driverCommissionPercent > 100
+  ) {
+    return 'কমিশন ০% থেকে ১০০% এর মধ্যে হতে হবে (Commission must be between 0% and 100%).';
+  }
+  if (!Number.isFinite(trip.driverCommissionAmount) || trip.driverCommissionAmount < 0) {
+    return 'কমিশনের পরিমাণ ঋণাত্মক হতে পারবে না (Commission amount cannot be negative).';
+  }
   if (!Number.isFinite(trip.gratuity) || trip.gratuity < 0) {
     return 'ট্রিপ খরচ ঋণাত্মক হতে পারবে না (Trip expense cannot be negative).';
   }
@@ -190,6 +219,7 @@ export function useCarHisabStore() {
   const [tripDate, setTripDate] = useState(() => formatDateDdMmmYyyy(Date.now()));
   const [tripPlace, setTripPlace] = useState('');
   const [rentInput, setRentInput] = useState('');
+  const [commissionPercentInput, setCommissionPercentInput] = useState('');
   const [gratuityInput, setGratuityInput] = useState('');
   const [maintenanceInput, setMaintenanceInput] = useState('');
   const [kmInput, setKmInput] = useState('');
@@ -205,14 +235,26 @@ export function useCarHisabStore() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
+  const [googleAuthError, setGoogleAuthError] = useState<GoogleAuthErrorState | null>(null);
+  const [cloudSyncWarning, setCloudSyncWarning] = useState<string | null>(null);
   const [adminMessages, setAdminMessages] = useState<AdminMessageEntity[]>([]);
+  const [liveCloudUid, setLiveCloudUid] = useState<string | null>(null);
   const hydratedUidRef = useRef<string | null>(null);
+  const hydrationLockRef = useRef<{ uid: string; promise: Promise<boolean> } | null>(null);
+  const googleSignInLockRef = useRef(false);
+  const cloudAvatarRef = useRef<CloudAvatarState | null>(null);
+  const cloudPhotoUrlRef = useRef<string | null>(null);
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
+  }, []);
+
+  const clearGoogleAuthError = useCallback(() => {
+    setGoogleAuthError(null);
   }, []);
 
   const handleCloudAsyncError = useCallback(
@@ -229,6 +271,270 @@ export function useCarHisabStore() {
     [language, showToast],
   );
 
+  const buildGoogleMergedLocalProfile = useCallback(
+    (user: FirebaseUser, baseProfile: UserProfile): UserProfile => {
+      const cleanEmail = (user.email || '').trim().toLowerCase();
+      const hasCustomLocal =
+        baseProfile.avatarSourceMode === 'CUSTOM' &&
+        isValidCompressedAvatarDataUrl(baseProfile.profileImageUri);
+      const nextMode: AvatarSourceMode =
+        baseProfile.avatarSourceMode === 'REMOVED'
+          ? 'REMOVED'
+          : hasCustomLocal
+            ? 'CUSTOM'
+            : 'GOOGLE';
+      const nextPhotoUri =
+        nextMode === 'REMOVED'
+          ? null
+          : nextMode === 'CUSTOM'
+            ? baseProfile.profileImageUri
+            : user.photoURL || baseProfile.profileImageUri || null;
+
+      return {
+        ...baseProfile,
+        driverName: baseProfile.driverName || user.displayName || '',
+        driverEmail: cleanEmail || baseProfile.driverEmail,
+        savedEmail: cleanEmail || baseProfile.savedEmail,
+        rememberEmail: true,
+        profileImageUri: nextPhotoUri,
+        avatarSourceMode: nextMode,
+        isLoggedIn: true,
+      };
+    },
+    [],
+  );
+
+  const resetSessionState = useCallback(
+    (options?: { clearGuestStorage?: boolean; nextScope?: string }) => {
+      const nextScope = options?.nextScope ?? 'guest';
+      if (options?.clearGuestStorage) {
+        localStorageRepo.clearScopeData('guest');
+      }
+      localStorageRepo.clearLegacyUnscopedData();
+      localStorageRepo.setActiveScope(nextScope);
+
+      hydratedUidRef.current = null;
+      hydrationLockRef.current = null;
+      cloudAvatarRef.current = null;
+      cloudPhotoUrlRef.current = null;
+      setLiveCloudUid(null);
+      setAdminMessages([]);
+      setGoogleAuthError(null);
+      setCloudSyncWarning(null);
+      setAllTripsTargetFolder(null);
+      setSearchQuery('');
+      setActiveFilter('ALL');
+      setSelectedMonthOffset(0);
+
+      setUserProfileState(createDefaultProfile());
+      setVehicleDocumentsState(createDefaultDocuments());
+      setMobilServiceInfoState(createDefaultMobilService());
+      setAllTripsState([]);
+      setAllBookingsState([]);
+      setLastBackupTimeState(0);
+    },
+    [],
+  );
+
+  const hydrateOrSeedCloudUser = useCallback(
+    async (user: FirebaseUser): Promise<boolean> => {
+      const targetScope = localStorageRepo.scopeForUid(user.uid);
+      const prevScope = localStorageRepo.getActiveScope();
+      const isAccountSwitch = prevScope !== targetScope;
+
+      if (isAccountSwitch) {
+        localStorageRepo.clearLegacyUnscopedData();
+        localStorageRepo.setActiveScope(targetScope);
+        cloudAvatarRef.current = null;
+        cloudPhotoUrlRef.current = null;
+        setLiveCloudUid(null);
+        setAdminMessages([]);
+        setUserProfileState(localStorageRepo.getProfile(targetScope));
+        setVehicleDocumentsState(localStorageRepo.getDocuments(targetScope));
+        setMobilServiceInfoState(localStorageRepo.getMobilService(targetScope));
+        setAllTripsState(localStorageRepo.getTrips(targetScope));
+        setAllBookingsState(localStorageRepo.getBookings(targetScope));
+        setLastBackupTimeState(localStorageRepo.getLastBackupTime(targetScope));
+      }
+
+      const fallbackCompleted = Boolean(localStorageRepo.getProfile(targetScope).isProfileCompleted);
+      if (!user.emailVerified) {
+        setCloudSyncWarning(
+          language === 'BANGLA'
+            ? 'ক্লাউড সিঙ্কের জন্য যাচাইকৃত Google ইমেইল প্রয়োজন।'
+            : 'A verified Google email is required for Firestore cloud sync.',
+        );
+        return fallbackCompleted;
+      }
+
+      if (hydrationLockRef.current?.uid === user.uid) {
+        return hydrationLockRef.current.promise;
+      }
+
+      const promise = (async (): Promise<boolean> => {
+        setIsCloudSyncing(true);
+        try {
+          const bundle = await firestoreSync.loadUserCloudBundle(user.uid);
+          if (!bundle.existsInCloud) {
+            // Always start a brand-new Gmail account completely empty; never copy trips/profile from other accounts
+            const freshBase: UserProfile = {
+              ...createDefaultProfile(),
+              driverName: '',
+              userUniqueKey: `CH-${user.uid.slice(0, 6).toUpperCase()}`,
+            };
+            const cleanSeededProfile: UserProfile = {
+              ...buildGoogleMergedLocalProfile(user, freshBase),
+              isProfileCompleted: false,
+              isLoggedIn: true,
+            };
+            const currentLang = localStorageRepo.getLanguage();
+            const currentTheme = localStorageRepo.getThemeMode();
+            const cleanDocs = createDefaultDocuments();
+            const cleanMobil = createDefaultMobilService();
+
+            await firestoreSync.ensureUserDocument(
+              user.uid,
+              cleanSeededProfile,
+              currentLang,
+              currentTheme,
+            );
+
+            cloudAvatarRef.current = null;
+            cloudPhotoUrlRef.current = user.photoURL || null;
+            setUserProfileState(cleanSeededProfile);
+            localStorageRepo.setProfile(cleanSeededProfile, targetScope);
+            setVehicleDocumentsState(cleanDocs);
+            localStorageRepo.setDocuments(cleanDocs, targetScope);
+            setMobilServiceInfoState(cleanMobil);
+            localStorageRepo.setMobilService(cleanMobil, targetScope);
+            setAllTripsState([]);
+            localStorageRepo.setTrips([], targetScope);
+            setAllBookingsState([]);
+            localStorageRepo.setBookings([], targetScope);
+            setLastBackupTimeState(0);
+            localStorageRepo.setLastBackupTime(0, targetScope);
+            setCloudSyncWarning(null);
+            hydratedUidRef.current = user.uid;
+            setLiveCloudUid(user.uid);
+            return false;
+          }
+
+          let resolvedCompleted = fallbackCompleted;
+          if (bundle.profile) {
+            const scopedProf = localStorageRepo.getProfile(targetScope);
+            let nextUri: string | null = null;
+            let nextMode: AvatarSourceMode = 'GOOGLE';
+            let shouldBackfillAvatar = false;
+
+            if (bundle.avatar) {
+              nextMode = bundle.avatar.sourceMode;
+              if (bundle.avatar.sourceMode === 'REMOVED') {
+                nextUri = null;
+              } else if (bundle.avatar.sourceMode === 'CUSTOM' && bundle.avatar.dataUrl) {
+                nextUri = bundle.avatar.dataUrl;
+              } else {
+                nextUri = user.photoURL || bundle.profile.profileImageUri || null;
+              }
+            } else if (scopedProf.avatarSourceMode === 'REMOVED') {
+              nextMode = 'REMOVED';
+              nextUri = null;
+              shouldBackfillAvatar = true;
+            } else if (
+              scopedProf.avatarSourceMode === 'CUSTOM' &&
+              isValidCompressedAvatarDataUrl(scopedProf.profileImageUri)
+            ) {
+              nextMode = 'CUSTOM';
+              nextUri = scopedProf.profileImageUri;
+              shouldBackfillAvatar = true;
+            } else {
+              nextMode = 'GOOGLE';
+              nextUri = user.photoURL || bundle.profile.profileImageUri || null;
+            }
+
+            if (shouldBackfillAvatar) {
+              void firestoreSync
+                .saveProfileAvatar(user.uid, {
+                  dataUrl: nextMode === 'CUSTOM' ? (nextUri ?? '') : '',
+                  sourceMode: nextMode,
+                })
+                .catch(handleCloudAsyncError);
+            }
+
+            resolvedCompleted = Boolean(bundle.profile.isProfileCompleted ?? false);
+            const defaults = createDefaultProfile();
+            const merged: UserProfile = {
+              ...defaults,
+              ...bundle.profile,
+              driverEmail: user.email || bundle.profile?.driverEmail || defaults.driverEmail,
+              savedEmail: user.email || bundle.profile?.driverEmail || defaults.savedEmail,
+              rememberEmail: true,
+              profileImageUri: nextUri,
+              avatarSourceMode: nextMode,
+              isLoggedIn: true,
+            };
+            setUserProfileState(merged);
+            localStorageRepo.setProfile(merged, targetScope);
+          }
+
+          cloudAvatarRef.current = bundle.avatar;
+          cloudPhotoUrlRef.current =
+            bundle.profile?.profileImageUri &&
+            bundle.profile.profileImageUri.startsWith('http')
+              ? bundle.profile.profileImageUri
+              : null;
+
+          if (bundle.language) {
+            setLanguageState(bundle.language);
+            localStorageRepo.setLanguage(bundle.language);
+          }
+          if (bundle.themeMode) {
+            setThemeModeState(bundle.themeMode);
+            localStorageRepo.setThemeMode(bundle.themeMode);
+          }
+
+          const resolvedDocs = bundle.documents ?? createDefaultDocuments();
+          setVehicleDocumentsState(resolvedDocs);
+          localStorageRepo.setDocuments(resolvedDocs, targetScope);
+
+          const resolvedMobil = bundle.mobilService ?? createDefaultMobilService();
+          setMobilServiceInfoState(resolvedMobil);
+          localStorageRepo.setMobilService(resolvedMobil, targetScope);
+
+          setAllTripsState(bundle.trips);
+          localStorageRepo.setTrips(bundle.trips, targetScope);
+          setAllBookingsState(bundle.bookings);
+          localStorageRepo.setBookings(bundle.bookings, targetScope);
+
+          setCloudSyncWarning(null);
+          hydratedUidRef.current = user.uid;
+          setLiveCloudUid(user.uid);
+          return resolvedCompleted;
+        } catch (err) {
+          handleCloudAsyncError(err);
+          setCloudSyncWarning(
+            isQuotaExceededMessage(err)
+              ? language === 'BANGLA'
+                ? 'Google লগইন সম্পন্ন হয়েছে, কিন্তু ফায়ারবেস ফ্রি কোটা শেষ থাকায় ক্লাউড সিঙ্ক অপেক্ষমাণ।'
+                : 'Signed in with Google, but cloud sync is paused because the daily Firestore quota is reached.'
+              : language === 'BANGLA'
+                ? 'Google লগইন সম্পন্ন হয়েছে, তবে ক্লাউড সিঙ্ক করা যায়নি। সেটিংস থেকে আবার চেষ্টা করুন।'
+                : 'Signed in with Google, but cloud sync encountered an error. You can retry from Settings.',
+          );
+          return fallbackCompleted;
+        } finally {
+          setIsCloudSyncing(false);
+          if (hydratedUidRef.current !== user.uid && hydrationLockRef.current?.uid === user.uid) {
+            hydrationLockRef.current = null;
+          }
+        }
+      })();
+
+      hydrationLockRef.current = { uid: user.uid, promise };
+      return promise;
+    },
+    [buildGoogleMergedLocalProfile, handleCloudAsyncError, language],
+  );
+
   useEffect(() => {
     if (!toastMessage) return;
     const t = setTimeout(() => setToastMessage(null), 3200);
@@ -239,163 +545,64 @@ export function useCarHisabStore() {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
+      if (!user) {
+        const activeScope = localStorageRepo.getActiveScope();
+        if (activeScope.startsWith('uid:')) {
+          resetSessionState({ clearGuestStorage: true, nextScope: 'guest' });
+        } else {
+          hydratedUidRef.current = null;
+          hydrationLockRef.current = null;
+          cloudAvatarRef.current = null;
+          cloudPhotoUrlRef.current = null;
+          setLiveCloudUid(null);
+          setAdminMessages([]);
+        }
+      }
     });
     return unsubscribe;
-  }, []);
+  }, [resetSessionState]);
+
+  const redirectCheckedRef = useRef(false);
+  useEffect(() => {
+    if (redirectCheckedRef.current) return;
+    redirectCheckedRef.current = true;
+    let cancelled = false;
+    void getRedirectResult(auth)
+      .then(async (cred) => {
+        if (cancelled || !cred?.user) return;
+        setGoogleAuthError(null);
+        const completed = await hydrateOrSeedCloudUser(cred.user);
+        if (cancelled) return;
+        const currentLang = localStorageRepo.getLanguage();
+        showToast(
+          currentLang === 'BANGLA'
+            ? 'Google একাউন্ট ও ফায়ারবেস ক্লাউড সিঙ্ক যুক্ত হয়েছে!'
+            : 'Signed in with Google & Firebase Cloud Sync active!',
+        );
+        setCurrentScreen(completed ? 'DASHBOARD' : 'PROFILE_SETUP');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const formatted = formatGoogleAuthError(err, localStorageRepo.getLanguage());
+        setGoogleAuthError(formatted);
+        showToast(formatted.title);
+        if (!isBenignGoogleAuthCancellation(err)) {
+          console.error('Google Redirect Sign-In error:', err);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrateOrSeedCloudUser, showToast]);
 
   // Hydrate user data from Firestore once when verified Google user is authenticated
   useEffect(() => {
     if (!authReady || !firebaseUser || !firebaseUser.emailVerified) {
-      if (!firebaseUser) hydratedUidRef.current = null;
       return;
     }
     if (hydratedUidRef.current === firebaseUser.uid) return;
-    hydratedUidRef.current = firebaseUser.uid;
-
-    let cancelled = false;
-    setIsCloudSyncing(true);
-    (async () => {
-      try {
-        const bundle = await firestoreSync.loadUserCloudBundle(firebaseUser.uid);
-        if (cancelled) return;
-        if (!bundle.existsInCloud) {
-          const localProf = localStorageRepo.getProfile();
-          const hasCustomLocal =
-            localProf.avatarSourceMode === 'CUSTOM' &&
-            isValidCompressedAvatarDataUrl(localProf.profileImageUri);
-          const resolvedMode: AvatarSourceMode =
-            localProf.avatarSourceMode === 'REMOVED'
-              ? 'REMOVED'
-              : hasCustomLocal
-                ? 'CUSTOM'
-                : 'GOOGLE';
-          const resolvedUri =
-            resolvedMode === 'REMOVED'
-              ? null
-              : resolvedMode === 'CUSTOM'
-                ? localProf.profileImageUri
-                : firebaseUser.photoURL || localProf.profileImageUri || null;
-
-          const seededProfile: UserProfile = {
-            ...localProf,
-            driverName: localProf.driverName || firebaseUser.displayName || '',
-            driverEmail: firebaseUser.email || localProf.driverEmail,
-            savedEmail: firebaseUser.email || localProf.savedEmail,
-            profileImageUri: resolvedUri,
-            avatarSourceMode: resolvedMode,
-            isLoggedIn: true,
-          };
-          await firestoreSync.ensureUserDocument(
-            firebaseUser.uid,
-            seededProfile,
-            localStorageRepo.getLanguage(),
-            localStorageRepo.getThemeMode(),
-          );
-          if (resolvedMode === 'CUSTOM' || resolvedMode === 'REMOVED') {
-            await firestoreSync.saveProfileAvatar(firebaseUser.uid, {
-              dataUrl: resolvedMode === 'CUSTOM' ? (resolvedUri ?? '') : '',
-              sourceMode: resolvedMode,
-            });
-          }
-          if (!cancelled) {
-            setUserProfileState(seededProfile);
-            localStorageRepo.setProfile(seededProfile);
-          }
-          return;
-        }
-
-        if (bundle.profile) {
-          const localProf = localStorageRepo.getProfile();
-          let nextUri: string | null = null;
-          let nextMode: AvatarSourceMode = 'GOOGLE';
-          let shouldBackfillAvatar = false;
-
-          if (bundle.avatar) {
-            nextMode = bundle.avatar.sourceMode;
-            if (bundle.avatar.sourceMode === 'REMOVED') {
-              nextUri = null;
-            } else if (bundle.avatar.sourceMode === 'CUSTOM' && bundle.avatar.dataUrl) {
-              nextUri = bundle.avatar.dataUrl;
-            } else {
-              nextUri = firebaseUser.photoURL || bundle.profile.profileImageUri || null;
-            }
-          } else if (localProf.avatarSourceMode === 'REMOVED') {
-            nextMode = 'REMOVED';
-            nextUri = null;
-            shouldBackfillAvatar = true;
-          } else if (
-            localProf.avatarSourceMode === 'CUSTOM' &&
-            isValidCompressedAvatarDataUrl(localProf.profileImageUri)
-          ) {
-            nextMode = 'CUSTOM';
-            nextUri = localProf.profileImageUri;
-            shouldBackfillAvatar = true;
-          } else {
-            nextMode = 'GOOGLE';
-            nextUri =
-              firebaseUser.photoURL ||
-              bundle.profile.profileImageUri ||
-              localProf.profileImageUri ||
-              null;
-          }
-
-          if (shouldBackfillAvatar) {
-            void firestoreSync
-              .saveProfileAvatar(firebaseUser.uid, {
-                dataUrl: nextMode === 'CUSTOM' ? (nextUri ?? '') : '',
-                sourceMode: nextMode,
-              })
-              .catch(handleCloudAsyncError);
-          }
-
-          setUserProfileState((prev) => {
-            const merged: UserProfile = {
-              ...prev,
-              ...bundle.profile,
-              driverEmail: firebaseUser.email || bundle.profile?.driverEmail || prev.driverEmail,
-              profileImageUri: nextUri,
-              avatarSourceMode: nextMode,
-              isLoggedIn: true,
-            };
-            localStorageRepo.setProfile(merged);
-            return merged;
-          });
-        }
-        if (bundle.language) {
-          setLanguageState(bundle.language);
-          localStorageRepo.setLanguage(bundle.language);
-        }
-        if (bundle.themeMode) {
-          setThemeModeState(bundle.themeMode);
-          localStorageRepo.setThemeMode(bundle.themeMode);
-        }
-        if (bundle.documents) {
-          setVehicleDocumentsState(bundle.documents);
-          localStorageRepo.setDocuments(bundle.documents);
-        }
-        if (bundle.mobilService) {
-          setMobilServiceInfoState(bundle.mobilService);
-          localStorageRepo.setMobilService(bundle.mobilService);
-        }
-        if (bundle.trips.length > 0) {
-          setAllTripsState(bundle.trips);
-          localStorageRepo.setTrips(bundle.trips);
-        }
-        if (bundle.bookings.length > 0) {
-          setAllBookingsState(bundle.bookings);
-          localStorageRepo.setBookings(bundle.bookings);
-        }
-      } catch (err) {
-        if (!cancelled) handleCloudAsyncError(err);
-      } finally {
-        if (!cancelled) setIsCloudSyncing(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, firebaseUser, handleCloudAsyncError]);
+    void hydrateOrSeedCloudUser(firebaseUser);
+  }, [authReady, firebaseUser, hydrateOrSeedCloudUser]);
 
   // Apply Dark / Light monochrome class on <html>
   const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
@@ -446,6 +653,117 @@ export function useCarHisabStore() {
     );
     return unsubscribe;
   }, [verifiedCloudUid]);
+
+  const firebaseUserRef = useRef<FirebaseUser | null>(firebaseUser);
+  firebaseUserRef.current = firebaseUser;
+  const languageRef = useRef<AppLanguage>(language);
+  languageRef.current = language;
+  const handleCloudAsyncErrorRef = useRef(handleCloudAsyncError);
+  handleCloudAsyncErrorRef.current = handleCloudAsyncError;
+
+  // Real-time Firestore live sync for user profile, trips, bookings, vehicle docs & mobil service
+  useEffect(() => {
+    if (!authReady || !verifiedCloudUid || liveCloudUid !== verifiedCloudUid) {
+      return;
+    }
+    const unsubscribe = firestoreSync.subscribeUserCloudData(verifiedCloudUid, {
+      onUserDoc: ({ profile, photoUrl, language: nextLang, themeMode: nextTheme }) => {
+        const currentUser = firebaseUserRef.current;
+        cloudPhotoUrlRef.current = photoUrl;
+        setUserProfileState((prev) => {
+          const av = cloudAvatarRef.current;
+          let resolvedUri = prev.profileImageUri;
+          let resolvedMode: AvatarSourceMode = prev.avatarSourceMode ?? 'GOOGLE';
+          if (av) {
+            resolvedMode = av.sourceMode;
+            if (av.sourceMode === 'REMOVED') {
+              resolvedUri = null;
+            } else if (av.sourceMode === 'CUSTOM' && av.dataUrl) {
+              resolvedUri = av.dataUrl;
+            } else {
+              resolvedUri = currentUser?.photoURL || photoUrl || null;
+            }
+          } else {
+            resolvedMode = 'GOOGLE';
+            resolvedUri = currentUser?.photoURL || photoUrl || prev.profileImageUri || null;
+          }
+          const merged: UserProfile = {
+            ...prev,
+            ...profile,
+            driverEmail: currentUser?.email || profile.driverEmail || prev.driverEmail,
+            savedEmail: currentUser?.email || prev.savedEmail,
+            rememberEmail: true,
+            profileImageUri: resolvedUri,
+            avatarSourceMode: resolvedMode,
+            isLoggedIn: true,
+          };
+          localStorageRepo.setProfile(merged);
+          return merged;
+        });
+        if (nextLang) {
+          setLanguageState(nextLang);
+          localStorageRepo.setLanguage(nextLang);
+        }
+        if (nextTheme) {
+          setThemeModeState(nextTheme);
+          localStorageRepo.setThemeMode(nextTheme);
+        }
+        setCloudSyncWarning(null);
+      },
+      onAvatar: (av) => {
+        const currentUser = firebaseUserRef.current;
+        cloudAvatarRef.current = av;
+        setUserProfileState((prev) => {
+          let resolvedUri: string | null = prev.profileImageUri;
+          let resolvedMode: AvatarSourceMode = prev.avatarSourceMode ?? 'GOOGLE';
+          if (av) {
+            resolvedMode = av.sourceMode;
+            if (av.sourceMode === 'REMOVED') {
+              resolvedUri = null;
+            } else if (av.sourceMode === 'CUSTOM' && av.dataUrl) {
+              resolvedUri = av.dataUrl;
+            } else {
+              resolvedUri = currentUser?.photoURL || cloudPhotoUrlRef.current || null;
+            }
+          }
+          const merged: UserProfile = {
+            ...prev,
+            profileImageUri: resolvedUri,
+            avatarSourceMode: resolvedMode,
+          };
+          localStorageRepo.setProfile(merged);
+          return merged;
+        });
+      },
+      onTrips: (trips) => {
+        setAllTripsState(trips);
+        localStorageRepo.setTrips(trips);
+      },
+      onBookings: (bookings) => {
+        setAllBookingsState(bookings);
+        localStorageRepo.setBookings(bookings);
+      },
+      onDocuments: (docs) => {
+        setVehicleDocumentsState(docs);
+        localStorageRepo.setDocuments(docs);
+      },
+      onMobilService: (mobil) => {
+        setMobilServiceInfoState(mobil);
+        localStorageRepo.setMobilService(mobil);
+      },
+      onError: (err) => {
+        handleCloudAsyncErrorRef.current(err);
+        if (isQuotaExceededMessage(err)) {
+          setCloudSyncWarning(
+            languageRef.current === 'BANGLA'
+              ? 'ফায়ারবেস ফ্রি কোটা শেষ থাকায় লাইভ সিঙ্ক সাময়িক বন্ধ আছে।'
+              : 'Live sync paused because the daily Firestore quota is reached.',
+          );
+        }
+      },
+    });
+    return unsubscribe;
+  }, [authReady, liveCloudUid, verifiedCloudUid]);
 
   const navigateTo = useCallback(
     (screen: AppScreen) => {
@@ -683,100 +1001,85 @@ export function useCarHisabStore() {
     [navigateTo, updateProfileState],
   );
 
-  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
-    try {
-      setIsCloudSyncing(true);
-      const cred = await signInWithPopup(auth, googleProvider);
-      const user = cred.user;
-      const cleanEmail = (user.email || '').trim().toLowerCase();
-      const hasCustomLocal =
-        userProfile.avatarSourceMode === 'CUSTOM' &&
-        isValidCompressedAvatarDataUrl(userProfile.profileImageUri);
-      const nextMode: AvatarSourceMode =
-        userProfile.avatarSourceMode === 'REMOVED'
-          ? 'REMOVED'
-          : hasCustomLocal
-            ? 'CUSTOM'
-            : 'GOOGLE';
-      const nextPhotoUri =
-        nextMode === 'REMOVED'
-          ? null
-          : nextMode === 'CUSTOM'
-            ? userProfile.profileImageUri
-            : user.photoURL || userProfile.profileImageUri || null;
-
-      const nextProfile: UserProfile = {
-        ...userProfile,
-        driverName: userProfile.driverName || user.displayName || '',
-        driverEmail: cleanEmail || userProfile.driverEmail,
-        savedEmail: cleanEmail || userProfile.savedEmail,
-        rememberEmail: true,
-        profileImageUri: nextPhotoUri,
-        avatarSourceMode: nextMode,
-        isLoggedIn: true,
-      };
-      setUserProfileState(nextProfile);
-      localStorageRepo.setProfile(nextProfile);
-
-      if (user.emailVerified) {
-        const existed = await firestoreSync.ensureUserDocument(
-          user.uid,
-          nextProfile,
-          language,
-          themeMode,
-        );
-        if (!existed && (allTrips.length > 0 || allBookings.length > 0)) {
-          await firestoreSync.pushAllLocalToCloud(user.uid, {
-            profile: nextProfile,
-            language,
-            themeMode,
-            documents: vehicleDocuments,
-            mobilService: mobilServiceInfo,
-            trips: allTrips,
-            bookings: allBookings,
-          });
-        } else if (nextMode === 'CUSTOM' || nextMode === 'REMOVED') {
-          await firestoreSync.saveProfileAvatar(user.uid, {
-            dataUrl: nextMode === 'CUSTOM' ? (nextPhotoUri ?? '') : '',
-            sourceMode: nextMode,
-          });
+  const signInWithGoogle = useCallback(
+    async (options?: { useRedirect?: boolean }): Promise<boolean> => {
+      if (googleSignInLockRef.current) return false;
+      googleSignInLockRef.current = true;
+      setGoogleAuthError(null);
+      setCloudSyncWarning(null);
+      setIsGoogleSigningIn(true);
+      try {
+        await authPersistenceReady;
+        if (options?.useRedirect) {
+          if (isEmbeddedIframe()) {
+            const iframeErr = formatGoogleAuthError({ code: 'auth/popup-blocked' }, language);
+            setGoogleAuthError(iframeErr);
+            showToast(iframeErr.title);
+            return false;
+          }
+          await signInWithRedirect(auth, googleProvider);
+          return true;
         }
-      }
 
-      showToast(
-        language === 'BANGLA'
-          ? 'Google একাউন্ট ও ফায়ারবেস ক্লাউড সিঙ্ক যুক্ত হয়েছে!'
-          : 'Signed in with Google & Firebase Cloud Sync active!',
-      );
-      if (nextProfile.isProfileCompleted) {
-        navigateTo('DASHBOARD');
-      } else {
-        navigateTo('PROFILE_SETUP');
+        const cred = await signInWithPopup(auth, googleProvider);
+        const user = cred.user;
+        setGoogleAuthError(null);
+
+        const resolvedCompleted = await hydrateOrSeedCloudUser(user);
+
+        const cloudReady = hydratedUidRef.current === user.uid;
+        showToast(
+          cloudReady
+            ? language === 'BANGLA'
+              ? 'Google একাউন্ট ও ফায়ারবেস ক্লাউড সিঙ্ক যুক্ত হয়েছে!'
+              : 'Signed in with Google & Firebase Cloud Sync active!'
+            : language === 'BANGLA'
+              ? 'Google একাউন্টে লগইন হয়েছে।'
+              : 'Signed in with Google!',
+        );
+        if (
+          currentScreen === 'LOGIN' ||
+          currentScreen === 'SPLASH' ||
+          currentScreen === 'LANGUAGE_SELECT'
+        ) {
+          navigateTo(resolvedCompleted ? 'DASHBOARD' : 'PROFILE_SETUP');
+        }
+        return true;
+      } catch (err) {
+        const formatted = formatGoogleAuthError(err, language);
+        setGoogleAuthError(formatted);
+        showToast(formatted.title);
+        if (!isBenignGoogleAuthCancellation(err)) {
+          console.error('Google Sign-In error:', err);
+        }
+        return false;
+      } finally {
+        googleSignInLockRef.current = false;
+        setIsGoogleSigningIn(false);
       }
-      return true;
-    } catch (err) {
-      handleCloudAsyncError(err);
+    },
+    [
+      currentScreen,
+      hydrateOrSeedCloudUser,
+      language,
+      navigateTo,
+      showToast,
+    ],
+  );
+
+  const disconnectGoogleAccount = useCallback(async () => {
+    try {
+      await signOut(auth);
+      resetSessionState({ clearGuestStorage: true, nextScope: 'guest' });
       showToast(
         language === 'BANGLA'
-          ? 'Google সাইন-ইন সম্পন্ন হয়নি। আবার চেষ্টা করুন।'
-          : 'Google sign-in could not complete. Please try again.',
+          ? 'Google ক্লাউড সিঙ্ক বিচ্ছিন্ন ও সেশন রিসেট করা হয়েছে'
+          : 'Google Cloud Sync disconnected and session cleared',
       );
-      return false;
-    } finally {
-      setIsCloudSyncing(false);
+    } catch (err) {
+      console.error('Google disconnect error:', err);
     }
-  }, [
-    allBookings,
-    allTrips,
-    handleCloudAsyncError,
-    language,
-    mobilServiceInfo,
-    navigateTo,
-    showToast,
-    themeMode,
-    userProfile,
-    vehicleDocuments,
-  ]);
+  }, [language, resetSessionState, showToast]);
 
   const syncNowToCloud = useCallback(async () => {
     if (!verifiedCloudUid) {
@@ -797,6 +1100,7 @@ export function useCarHisabStore() {
       const now = Date.now();
       localStorageRepo.setLastBackupTime(now);
       setLastBackupTimeState(now);
+      setCloudSyncWarning(null);
       showToast(
         language === 'BANGLA'
           ? 'সকল তথ্য ফায়ারবেস ফায়ারস্টোরে সিঙ্ক হয়েছে!'
@@ -822,10 +1126,10 @@ export function useCarHisabStore() {
   ]);
 
   const logout = useCallback(() => {
-    updateProfileState((prev) => ({ ...prev, isLoggedIn: false }));
+    resetSessionState({ clearGuestStorage: true, nextScope: 'guest' });
     void signOut(auth).catch(() => {});
     setCurrentScreen('LOGIN');
-  }, [updateProfileState]);
+  }, [resetSessionState]);
 
   const toggleSubscriptionDemo = useCallback(() => {
     const now = Date.now();
@@ -903,26 +1207,36 @@ export function useCarHisabStore() {
   );
 
   // Trips CRUD
-  const calculatedIncome = useMemo(() => {
-    const r = Number.parseFloat(rentInput) || 0;
-    const g = Number.parseFloat(gratuityInput) || 0;
-    return r - g;
-  }, [rentInput, gratuityInput]);
+  const addTripFinancials = useMemo(() => {
+    return computeTripFinancials({
+      rent: Number.parseFloat(rentInput) || 0,
+      commissionPercent: Number.parseFloat(commissionPercentInput) || 0,
+      gratuity: Number.parseFloat(gratuityInput) || 0,
+      maintenanceCost: Number.parseFloat(maintenanceInput) || 0,
+    });
+  }, [rentInput, commissionPercentInput, gratuityInput, maintenanceInput]);
 
-  const calculatedProfit = useMemo(() => {
-    const m = Number.parseFloat(maintenanceInput) || 0;
-    return calculatedIncome - m;
-  }, [calculatedIncome, maintenanceInput]);
+  const calculatedCommissionAmount = addTripFinancials.driverCommissionAmount;
+  const calculatedIncome = addTripFinancials.income;
+  const calculatedProfit = addTripFinancials.profit;
 
   const saveTrip = useCallback((): { ok: boolean; error?: string } => {
     const place = tripPlace.trim() || 'Trip / ট্রিপ';
-    const rent = Number.parseFloat(rentInput) || 0;
-    const gratuity = Number.parseFloat(gratuityInput) || 0;
-    const maintenance = Number.parseFloat(maintenanceInput) || 0;
+    const rawCommissionPct = Number.parseFloat(commissionPercentInput) || 0;
+    if (rawCommissionPct < 0 || rawCommissionPct > 100) {
+      return {
+        ok: false,
+        error: 'কমিশন ০% থেকে ১০০% এর মধ্যে হতে হবে (Commission must be between 0% and 100%).',
+      };
+    }
+    const financials = computeTripFinancials({
+      rent: Number.parseFloat(rentInput) || 0,
+      commissionPercent: rawCommissionPct,
+      gratuity: Number.parseFloat(gratuityInput) || 0,
+      maintenanceCost: Number.parseFloat(maintenanceInput) || 0,
+    });
     const km = Number.parseFloat(kmInput) || 0;
     const desc = descInput.trim();
-    const income = rent - gratuity;
-    const profit = income - maintenance;
     const tripDateMillis = parseDateStringToMillis(tripDate);
 
     const newTrip: TripEntity = {
@@ -932,15 +1246,17 @@ export function useCarHisabStore() {
       dateMillis: tripDateMillis,
       dateString: tripDate,
       place,
-      rent,
-      gratuity,
-      maintenanceCost: maintenance,
+      rent: financials.rent,
+      driverCommissionPercent: financials.driverCommissionPercent,
+      driverCommissionAmount: financials.driverCommissionAmount,
+      gratuity: financials.gratuity,
+      maintenanceCost: financials.maintenanceCost,
       kmDriven: km,
       description: desc,
       passengerName: passengerNameInput.trim(),
       passengerPhone: passengerPhoneInput.trim(),
-      income,
-      profit,
+      income: financials.income,
+      profit: financials.profit,
     };
 
     const err = validateTrip(newTrip);
@@ -966,6 +1282,7 @@ export function useCarHisabStore() {
 
     setTripPlace('');
     setRentInput('');
+    setCommissionPercentInput('');
     setGratuityInput('');
     setMaintenanceInput('');
     setKmInput('');
@@ -975,6 +1292,7 @@ export function useCarHisabStore() {
     setTripDate(formatDateDdMmmYyyy(Date.now()));
     return { ok: true };
   }, [
+    commissionPercentInput,
     currentUserId,
     currentVehicleId,
     descInput,
@@ -993,14 +1311,33 @@ export function useCarHisabStore() {
 
   const updateTrip = useCallback(
     (trip: TripEntity): { ok: boolean; error?: string } => {
-      const income = trip.rent - trip.gratuity;
-      const profit = income - trip.maintenanceCost;
+      if (
+        !Number.isFinite(trip.driverCommissionPercent) ||
+        trip.driverCommissionPercent < 0 ||
+        trip.driverCommissionPercent > 100
+      ) {
+        return {
+          ok: false,
+          error: 'কমিশন ০% থেকে ১০০% এর মধ্যে হতে হবে (Commission must be between 0% and 100%).',
+        };
+      }
+      const financials = computeTripFinancials({
+        rent: trip.rent,
+        commissionPercent: trip.driverCommissionPercent,
+        gratuity: trip.gratuity,
+        maintenanceCost: trip.maintenanceCost,
+      });
       const updated: TripEntity = {
         ...trip,
         userId: trip.userId.trim() || currentUserId(),
         vehicleId: trip.vehicleId.trim() || currentVehicleId(),
-        income,
-        profit,
+        rent: financials.rent,
+        driverCommissionPercent: financials.driverCommissionPercent,
+        driverCommissionAmount: financials.driverCommissionAmount,
+        gratuity: financials.gratuity,
+        maintenanceCost: financials.maintenanceCost,
+        income: financials.income,
+        profit: financials.profit,
       };
       const err = validateTrip(updated);
       if (err) return { ok: false, error: err };
@@ -1111,10 +1448,14 @@ export function useCarHisabStore() {
       gratuity = 0,
       maintenanceCost = 0,
       kmDriven = 0,
+      commissionPercent = 0,
     ): { ok: boolean; error?: string } => {
-      const rent = booking.totalFare;
-      const income = rent - gratuity;
-      const profit = income - maintenanceCost;
+      const financials = computeTripFinancials({
+        rent: booking.totalFare,
+        commissionPercent,
+        gratuity,
+        maintenanceCost,
+      });
       const now = Date.now();
       const trip: TripEntity = {
         id: now + Math.floor(Math.random() * 1000),
@@ -1123,17 +1464,19 @@ export function useCarHisabStore() {
         dateMillis: now,
         dateString: formatDateDdMmmYyyy(now),
         place: `${booking.pickupLocation} টু ${booking.dropLocation}`.trim() || 'Booking Trip',
-        rent,
-        gratuity,
-        maintenanceCost,
+        rent: financials.rent,
+        driverCommissionPercent: financials.driverCommissionPercent,
+        driverCommissionAmount: financials.driverCommissionAmount,
+        gratuity: financials.gratuity,
+        maintenanceCost: financials.maintenanceCost,
         kmDriven,
         description: booking.notes.trim()
           ? `বুকিং আইডি #${booking.id} - ${booking.notes}`
           : `বুকিং আইডি #${booking.id}`,
         passengerName: booking.passengerName,
         passengerPhone: booking.passengerPhone,
-        income,
-        profit,
+        income: financials.income,
+        profit: financials.profit,
       };
       const err = validateTrip(trip);
       if (err) return { ok: false, error: err };
@@ -1215,6 +1558,8 @@ export function useCarHisabStore() {
           dateString: formatDateDdMmmYyyy(now),
           place: 'গাড়ির ইঞ্জিন অয়েল (মবিল) পরিবর্তন',
           rent: 0,
+          driverCommissionPercent: 0,
+          driverCommissionAmount: 0,
           gratuity: 0,
           maintenanceCost: cost,
           kmDriven: 0,
@@ -1312,10 +1657,11 @@ export function useCarHisabStore() {
     });
 
     const totalGrossRent = monthTrips.reduce((s, t) => s + t.rent, 0);
+    const totalDriverCommission = monthTrips.reduce((s, t) => s + (t.driverCommissionAmount || 0), 0);
     const totalIncome = monthTrips.reduce((s, t) => s + t.income, 0);
     const totalMaintenance = monthTrips.reduce((s, t) => s + t.maintenanceCost, 0);
     const totalGratuity = monthTrips.reduce((s, t) => s + t.gratuity, 0);
-    const totalExpense = totalMaintenance + totalGratuity;
+    const totalExpense = totalDriverCommission + totalMaintenance + totalGratuity;
     const totalProfit = totalIncome - totalMaintenance;
     const profitMargin = totalGrossRent > 0 ? (totalProfit / totalGrossRent) * 100 : 0;
     const totalKm = monthTrips.reduce((s, t) => s + t.kmDriven, 0);
@@ -1333,7 +1679,10 @@ export function useCarHisabStore() {
     const dailyTrends = Array.from(dayMap.entries())
       .map(([day, dTrips]) => {
         const dIncome = dTrips.reduce((s, t) => s + t.income, 0);
-        const dExpense = dTrips.reduce((s, t) => s + t.maintenanceCost + t.gratuity, 0);
+        const dExpense = dTrips.reduce(
+          (s, t) => s + (t.driverCommissionAmount || 0) + t.maintenanceCost + t.gratuity,
+          0,
+        );
         const dProfit = dTrips.reduce((s, t) => s + t.profit, 0);
         const firstDate = new Date(dTrips[0].dateMillis);
         const dateLabel = `${String(firstDate.getDate()).padStart(2, '0')} ${ENGLISH_MONTHS[firstDate.getMonth()].slice(0, 3)}`;
@@ -1361,7 +1710,10 @@ export function useCarHisabStore() {
         weekLabel: `W${weekNum}`,
         dateRangeLabel: `${startDay}-${endDay}`,
         income: wTrips.reduce((s, t) => s + t.income, 0),
-        expense: wTrips.reduce((s, t) => s + t.maintenanceCost + t.gratuity, 0),
+        expense: wTrips.reduce(
+          (s, t) => s + (t.driverCommissionAmount || 0) + t.maintenanceCost + t.gratuity,
+          0,
+        ),
         profit: wTrips.reduce((s, t) => s + t.profit, 0),
         tripsCount: wTrips.length,
       };
@@ -1383,6 +1735,7 @@ export function useCarHisabStore() {
       month: targetMonth,
       monthName,
       totalGrossRent,
+      totalDriverCommission,
       totalIncome,
       totalMaintenance,
       totalGratuity,
@@ -1503,8 +1856,13 @@ export function useCarHisabStore() {
           localStorageRepo.setMobilService(mergedMobil);
         }
         if (Array.isArray(parsed.trips)) {
-          setAllTripsState(parsed.trips);
-          localStorageRepo.setTrips(parsed.trips);
+          const normalizedTrips = parsed.trips.map((t: TripEntity) => ({
+            ...t,
+            driverCommissionPercent: Number(t.driverCommissionPercent) || 0,
+            driverCommissionAmount: Number(t.driverCommissionAmount) || 0,
+          }));
+          setAllTripsState(normalizedTrips);
+          localStorageRepo.setTrips(normalizedTrips);
         }
         if (Array.isArray(parsed.bookings)) {
           setAllBookingsState(parsed.bookings);
@@ -1671,6 +2029,8 @@ export function useCarHisabStore() {
     setTripPlace,
     rentInput,
     setRentInput,
+    commissionPercentInput,
+    setCommissionPercentInput,
     gratuityInput,
     setGratuityInput,
     maintenanceInput,
@@ -1683,6 +2043,7 @@ export function useCarHisabStore() {
     setPassengerNameInput,
     passengerPhoneInput,
     setPassengerPhoneInput,
+    calculatedCommissionAmount,
     calculatedIncome,
     calculatedProfit,
 
@@ -1718,7 +2079,12 @@ export function useCarHisabStore() {
     googlePhotoUrl: firebaseUser?.photoURL ?? null,
     isAdminUser,
     isCloudSyncing,
+    isGoogleSigningIn,
+    googleAuthError,
+    cloudSyncWarning,
+    clearGoogleAuthError,
     signInWithGoogle,
+    disconnectGoogleAccount,
     syncNowToCloud,
 
     adminMessages,

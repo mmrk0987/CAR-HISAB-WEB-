@@ -12,6 +12,7 @@ import type {
 const KEYS = {
   LANGUAGE: 'car_hisab_language',
   THEME_MODE: 'car_hisab_theme_mode',
+  ACTIVE_SCOPE: 'car_hisab_active_scope',
   PROFILE: 'car_hisab_profile',
   DOCUMENTS: 'car_hisab_documents',
   MOBIL_SERVICE: 'car_hisab_mobil_service',
@@ -21,6 +22,19 @@ const KEYS = {
   LOCAL_ACCOUNTS: 'car_hisab_local_accounts',
   DRIVE_TRAFFIC_PREFS: 'car_hisab_drive_traffic_prefs',
 };
+
+const SCOPED_BASE_KEYS = [
+  KEYS.PROFILE,
+  KEYS.DOCUMENTS,
+  KEYS.MOBIL_SERVICE,
+  KEYS.TRIPS,
+  KEYS.BOOKINGS,
+  KEYS.LAST_BACKUP_TIME,
+] as const;
+
+function scopedKey(baseKey: string, scope: string): string {
+  return `${baseKey}::${scope}`;
+}
 
 export function createDefaultDriveTrafficPrefs(): DriveTrafficPreferences {
   return {
@@ -57,7 +71,7 @@ export function createDefaultProfile(): UserProfile {
     registrationDateMillis: now,
     subscriptionExpiryMillis: now + 180 * 24 * 60 * 60 * 1000,
     userUniqueKey: 'CH-84920',
-    currentPlanName: 'লাইফটাইম আনলিমিটেড',
+    currentPlanName: 'লাইফটাইম ফ্রি (Lifetime Free)',
   };
 }
 
@@ -102,6 +116,38 @@ function safeParse<T>(raw: string | null, fallback: T): T {
 }
 
 export const localStorageRepo = {
+  scopeForUid(uid: string | null | undefined): string {
+    const clean = (uid ?? '').trim();
+    return clean ? `uid:${clean}` : 'guest';
+  },
+
+  getActiveScope(): string {
+    const raw = localStorage.getItem(KEYS.ACTIVE_SCOPE);
+    if (!raw || (!raw.startsWith('uid:') && raw !== 'guest')) {
+      return 'guest';
+    }
+    return raw;
+  },
+
+  setActiveScope(scope: string) {
+    const clean = scope.startsWith('uid:') && scope.length > 4 ? scope : 'guest';
+    localStorage.setItem(KEYS.ACTIVE_SCOPE, clean);
+  },
+
+  clearLegacyUnscopedData() {
+    for (const baseKey of SCOPED_BASE_KEYS) {
+      localStorage.removeItem(baseKey);
+    }
+  },
+
+  clearScopeData(scope?: string) {
+    const target = scope || this.getActiveScope();
+    for (const baseKey of SCOPED_BASE_KEYS) {
+      localStorage.removeItem(scopedKey(baseKey, target));
+    }
+    this.clearLegacyUnscopedData();
+  },
+
   getLanguage(): AppLanguage {
     const val = localStorage.getItem(KEYS.LANGUAGE);
     if (val === 'BANGLA' || val === 'ENGLISH' || val === 'HINDI' || val === 'TAMIL' || val === 'URDU') {
@@ -124,8 +170,12 @@ export const localStorageRepo = {
     localStorage.setItem(KEYS.THEME_MODE, mode);
   },
 
-  getProfile(): UserProfile {
-    const p = { ...createDefaultProfile(), ...safeParse(localStorage.getItem(KEYS.PROFILE), {}) };
+  getProfile(scope?: string): UserProfile {
+    const target = scope || this.getActiveScope();
+    const p = {
+      ...createDefaultProfile(),
+      ...safeParse(localStorage.getItem(scopedKey(KEYS.PROFILE, target)), {}),
+    };
     p.isFreeTrialActive = true;
     p.currentPlanName = 'লাইফটাইম ফ্রি (Lifetime Free)';
     if (!p.subscriptionExpiryMillis || p.subscriptionExpiryMillis < Date.now()) {
@@ -133,47 +183,69 @@ export const localStorageRepo = {
     }
     return p;
   },
-  setProfile(profile: UserProfile) {
-    localStorage.setItem(KEYS.PROFILE, JSON.stringify(profile));
+  setProfile(profile: UserProfile, scope?: string) {
+    const target = scope || this.getActiveScope();
+    localStorage.setItem(scopedKey(KEYS.PROFILE, target), JSON.stringify(profile));
   },
 
-  getDocuments(): VehicleDocuments {
-    return { ...createDefaultDocuments(), ...safeParse(localStorage.getItem(KEYS.DOCUMENTS), {}) };
+  getDocuments(scope?: string): VehicleDocuments {
+    const target = scope || this.getActiveScope();
+    return {
+      ...createDefaultDocuments(),
+      ...safeParse(localStorage.getItem(scopedKey(KEYS.DOCUMENTS, target)), {}),
+    };
   },
-  setDocuments(docs: VehicleDocuments) {
-    localStorage.setItem(KEYS.DOCUMENTS, JSON.stringify(docs));
-  },
-
-  getMobilService(): MobilServiceInfo {
-    return { ...createDefaultMobilService(), ...safeParse(localStorage.getItem(KEYS.MOBIL_SERVICE), {}) };
-  },
-  setMobilService(service: MobilServiceInfo) {
-    localStorage.setItem(KEYS.MOBIL_SERVICE, JSON.stringify(service));
+  setDocuments(docs: VehicleDocuments, scope?: string) {
+    const target = scope || this.getActiveScope();
+    localStorage.setItem(scopedKey(KEYS.DOCUMENTS, target), JSON.stringify(docs));
   },
 
-  getTrips(): TripEntity[] {
-    const list = safeParse<TripEntity[]>(localStorage.getItem(KEYS.TRIPS), []);
+  getMobilService(scope?: string): MobilServiceInfo {
+    const target = scope || this.getActiveScope();
+    return {
+      ...createDefaultMobilService(),
+      ...safeParse(localStorage.getItem(scopedKey(KEYS.MOBIL_SERVICE, target)), {}),
+    };
+  },
+  setMobilService(service: MobilServiceInfo, scope?: string) {
+    const target = scope || this.getActiveScope();
+    localStorage.setItem(scopedKey(KEYS.MOBIL_SERVICE, target), JSON.stringify(service));
+  },
+
+  getTrips(scope?: string): TripEntity[] {
+    const target = scope || this.getActiveScope();
+    const list = safeParse<TripEntity[]>(localStorage.getItem(scopedKey(KEYS.TRIPS, target)), []);
+    if (!Array.isArray(list)) return [];
+    return list.map((t) => ({
+      ...t,
+      driverCommissionPercent: Number(t.driverCommissionPercent) || 0,
+      driverCommissionAmount: Number(t.driverCommissionAmount) || 0,
+    }));
+  },
+  setTrips(trips: TripEntity[], scope?: string) {
+    const target = scope || this.getActiveScope();
+    localStorage.setItem(scopedKey(KEYS.TRIPS, target), JSON.stringify(trips));
+  },
+
+  getBookings(scope?: string): BookingEntity[] {
+    const target = scope || this.getActiveScope();
+    const list = safeParse<BookingEntity[]>(localStorage.getItem(scopedKey(KEYS.BOOKINGS, target)), []);
     return Array.isArray(list) ? list : [];
   },
-  setTrips(trips: TripEntity[]) {
-    localStorage.setItem(KEYS.TRIPS, JSON.stringify(trips));
+  setBookings(bookings: BookingEntity[], scope?: string) {
+    const target = scope || this.getActiveScope();
+    localStorage.setItem(scopedKey(KEYS.BOOKINGS, target), JSON.stringify(bookings));
   },
 
-  getBookings(): BookingEntity[] {
-    const list = safeParse<BookingEntity[]>(localStorage.getItem(KEYS.BOOKINGS), []);
-    return Array.isArray(list) ? list : [];
-  },
-  setBookings(bookings: BookingEntity[]) {
-    localStorage.setItem(KEYS.BOOKINGS, JSON.stringify(bookings));
-  },
-
-  getLastBackupTime(): number {
-    const raw = localStorage.getItem(KEYS.LAST_BACKUP_TIME);
+  getLastBackupTime(scope?: string): number {
+    const target = scope || this.getActiveScope();
+    const raw = localStorage.getItem(scopedKey(KEYS.LAST_BACKUP_TIME, target));
     const num = raw ? Number(raw) : 0;
     return Number.isFinite(num) ? num : 0;
   },
-  setLastBackupTime(ms: number) {
-    localStorage.setItem(KEYS.LAST_BACKUP_TIME, String(ms));
+  setLastBackupTime(ms: number, scope?: string) {
+    const target = scope || this.getActiveScope();
+    localStorage.setItem(scopedKey(KEYS.LAST_BACKUP_TIME, target), String(ms));
   },
 
   // Local account store (email -> { password, phone, birthDate }) for immediate web offline auth

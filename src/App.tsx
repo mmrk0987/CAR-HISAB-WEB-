@@ -47,16 +47,16 @@ export function App() {
     (store.currentScreen === 'ADMIN_PANEL' && store.isAdminUser);
 
   return (
-    <div className="min-h-screen bg-white text-black transition-colors dark:bg-black dark:text-white">
+    <div className="min-h-screen bg-x-bg text-x-text transition-colors">
       {mapsQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+        <div className="sticky top-0 z-50 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-center text-xs text-amber-800 dark:text-amber-300 md:text-sm">
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
+              className="font-semibold text-x-accent-fg underline hover:opacity-80"
             >
               maps developer site
             </a>{' '}
@@ -91,13 +91,18 @@ export function App() {
           language={store.language}
           savedEmail={store.userProfile.savedEmail}
           rememberEmail={store.userProfile.rememberEmail}
-          isCloudSyncing={store.isCloudSyncing}
+          isGoogleSigningIn={store.isGoogleSigningIn}
+          googleAuthError={store.googleAuthError}
           onRememberEmailChange={store.updateRememberEmail}
           onLoginSuccess={store.loginSuccess}
           onSignUpSuccess={store.signUpSuccess}
           onGoogleSignIn={() => {
             void store.signInWithGoogle();
           }}
+          onGoogleRedirectSignIn={() => {
+            void store.signInWithGoogle({ useRedirect: true });
+          }}
+          onClearGoogleAuthError={store.clearGoogleAuthError}
           onGuestSignIn={() => {
             if (store.userProfile.isProfileCompleted) {
               store.navigateTo('DASHBOARD');
@@ -197,15 +202,18 @@ export function App() {
           tripDate={store.tripDate}
           tripPlace={store.tripPlace}
           rentInput={store.rentInput}
+          commissionPercentInput={store.commissionPercentInput}
           gratuityInput={store.gratuityInput}
           maintenanceInput={store.maintenanceInput}
           kmInput={store.kmInput}
           descInput={store.descInput}
+          calculatedCommissionAmount={store.calculatedCommissionAmount}
           calculatedIncome={store.calculatedIncome}
           calculatedProfit={store.calculatedProfit}
           onDateChange={store.setTripDate}
           onPlaceChange={store.setTripPlace}
           onRentChange={store.setRentInput}
+          onCommissionPercentChange={store.setCommissionPercentInput}
           onGratuityChange={store.setGratuityInput}
           onMaintenanceChange={store.setMaintenanceInput}
           onKmChange={store.setKmInput}
@@ -221,6 +229,7 @@ export function App() {
             } else if (res.error) {
               store.showToast(res.error);
             }
+            return res.ok;
           }}
           onBack={() => store.navigateTo('DASHBOARD')}
         />
@@ -252,8 +261,8 @@ export function App() {
           onAddBooking={store.addBooking}
           onUpdateStatus={store.updateBookingStatus}
           onDeleteBooking={store.deleteBooking}
-          onConvertToTrip={(b, g, m, km) => {
-            const res = store.convertBookingToTrip(b, g, m, km);
+          onConvertToTrip={(b, g, m, km, cPct) => {
+            const res = store.convertBookingToTrip(b, g, m, km, cPct);
             if (res.ok) {
               store.showToast(
                 store.language === 'BANGLA'
@@ -334,11 +343,24 @@ export function App() {
           cloudUserEmail={store.firebaseUser?.email ?? null}
           googlePhotoUrl={store.googlePhotoUrl}
           isCloudSyncing={store.isCloudSyncing}
+          isGoogleSigningIn={store.isGoogleSigningIn}
+          googleAuthError={store.googleAuthError}
+          cloudSyncWarning={store.cloudSyncWarning}
           isAdminUser={store.isAdminUser}
           onOpenAdminPanel={() => store.navigateTo('ADMIN_PANEL')}
           onSyncToCloud={() => {
             void store.syncNowToCloud();
           }}
+          onSwitchGoogleAccount={() => {
+            void store.signInWithGoogle();
+          }}
+          onDisconnectGoogleAccount={() => {
+            void store.disconnectGoogleAccount();
+          }}
+          onGoogleRedirectSignIn={() => {
+            void store.signInWithGoogle({ useRedirect: true });
+          }}
+          onClearGoogleAuthError={store.clearGoogleAuthError}
           onLogout={store.logout}
           onToast={store.showToast}
         />
@@ -364,7 +386,7 @@ export function App() {
       )}
 
       {store.toastMessage && (
-        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-black bg-black px-4 py-2.5 text-xs font-bold text-white shadow-xl dark:border-white dark:bg-white dark:text-black">
+        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-x-accent-border/40 bg-x-accent px-4 py-2.5 text-xs font-bold text-white shadow-lg">
           {store.toastMessage}
         </div>
       )}

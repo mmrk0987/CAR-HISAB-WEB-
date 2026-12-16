@@ -146,7 +146,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'ownerId', 'userId', 'vehicleId', 'dateMillis', 'dateString',
-          'place', 'rent', 'gratuity', 'maintenanceCost', 'kmDriven',
+          'place', 'rent', 'driverCommissionPercent', 'driverCommissionAmount',
+          'gratuity', 'maintenanceCost', 'kmDriven',
           'description', 'passengerName', 'passengerPhone', 'income', 'profit',
           'createdAt', 'updatedAt'
         ])
@@ -160,6 +161,8 @@ service cloud.firestore {
         && data.dateString is string && data.dateString.size() >= 1 && data.dateString.size() <= 40
         && data.place is string && data.place.size() >= 1 && data.place.size() <= 200
         && data.rent is number && data.rent >= 0
+        && (!('driverCommissionPercent' in data) || (data.driverCommissionPercent is number && data.driverCommissionPercent >= 0 && data.driverCommissionPercent <= 100))
+        && (!('driverCommissionAmount' in data) || (data.driverCommissionAmount is number && data.driverCommissionAmount >= 0))
         && data.gratuity is number && data.gratuity >= 0
         && data.maintenanceCost is number && data.maintenanceCost >= 0
         && data.kmDriven is number && data.kmDriven >= 0
@@ -319,6 +322,45 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAdminUserBackup(data, backupId) {
+      return data.keys().hasAll([
+          'backupId', 'ownerId', 'targetUserId', 'targetUserName',
+          'targetUserUniqueKey', 'label', 'version', 'createdByEmail',
+          'counts', 'profile', 'language', 'themeMode', 'trips', 'bookings',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'backupId', 'ownerId', 'targetUserId', 'targetUserName',
+          'targetUserUniqueKey', 'label', 'version', 'createdByEmail',
+          'counts', 'profile', 'language', 'themeMode', 'trips', 'bookings',
+          'documents', 'mobilService', 'createdAt', 'updatedAt'
+        ])
+        && data.backupId is string && data.backupId == backupId && isValidId(data.backupId)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.targetUserId is string && isValidId(data.targetUserId)
+        && data.targetUserName is string && data.targetUserName.size() <= 120
+        && data.targetUserUniqueKey is string && data.targetUserUniqueKey.size() <= 64
+        && data.label is string && data.label.size() <= 120
+        && data.version is int && data.version == 1
+        && data.createdByEmail is string && data.createdByEmail.size() <= 160
+        && data.counts is map
+        && data.counts.keys().hasAll(['trips', 'bookings', 'hasDocuments', 'hasMobilService'])
+        && data.counts.keys().hasOnly(['trips', 'bookings', 'hasDocuments', 'hasMobilService'])
+        && data.counts.trips is int && data.counts.trips >= 0 && data.counts.trips <= 250
+        && data.counts.bookings is int && data.counts.bookings >= 0 && data.counts.bookings <= 150
+        && data.counts.hasDocuments is bool
+        && data.counts.hasMobilService is bool
+        && data.profile is map
+        && data.language is string && isValidLanguage(data.language)
+        && data.themeMode is string && isValidThemeMode(data.themeMode)
+        && data.trips is list && data.trips.size() <= 250 && (data.trips.size() == 0 || data.trips[0] is map)
+        && data.bookings is list && data.bookings.size() <= 150 && (data.bookings.size() == 0 || data.bookings[0] is map)
+        && (!('documents' in data) || data.documents is map)
+        && (!('mobilService' in data) || data.mobilService is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Collection-group read access strictly for verified Admin monitoring queues
     match /{path=**}/paymentRequests/{requestId} {
       allow read: if isAdmin();
@@ -326,6 +368,27 @@ service cloud.firestore {
 
     match /{path=**}/adminMessages/{messageId} {
       allow read: if isAdmin();
+    }
+
+    // Collection: /adminBackups/{backupId} (Strictly Admin Authority Only)
+    match /adminBackups/{backupId} {
+      allow get: if isAdmin() && isValidId(backupId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(backupId)
+        && isValidAdminUserBackup(incoming(), backupId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(backupId)
+        && isValidAdminUserBackup(incoming(), backupId)
+        && incoming().backupId == existing().backupId
+        && incoming().ownerId == existing().ownerId
+        && incoming().targetUserId == existing().targetUserId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(backupId);
     }
 
     // Collection: /users/{userId}
@@ -415,7 +478,8 @@ service cloud.firestore {
             isAdmin() ||
             incoming().diff(existing()).affectedKeys().hasOnly([
               'userId', 'vehicleId', 'dateMillis', 'dateString', 'place',
-              'rent', 'gratuity', 'maintenanceCost', 'kmDriven', 'description',
+              'rent', 'driverCommissionPercent', 'driverCommissionAmount',
+              'gratuity', 'maintenanceCost', 'kmDriven', 'description',
               'passengerName', 'passengerPhone', 'income', 'profit', 'updatedAt'
             ])
           );

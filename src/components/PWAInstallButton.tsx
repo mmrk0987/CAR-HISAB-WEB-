@@ -33,7 +33,7 @@ export function PWAInstallButton({ language, variant = 'compact' }: PWAInstallBu
           onClick={() => {
             void handleInstallClick();
           }}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-black px-3 text-xs font-extrabold text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-x-accent px-3 text-xs font-extrabold text-white transition hover:bg-x-accent-hover"
         >
           <Download className="h-3.5 w-3.5" />
           <span>{isBn ? 'ইনস্টল' : 'Install'}</span>
@@ -52,15 +52,15 @@ export function PWAInstallButton({ language, variant = 'compact' }: PWAInstallBu
 
   return (
     <>
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="rounded-2xl border border-x-border bg-x-surface p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <Smartphone className="h-5 w-5 shrink-0" />
+            <Smartphone className="h-5 w-5 shrink-0 text-x-accent-fg" />
             <div>
-              <div className="text-sm font-extrabold">
+              <div className="text-sm font-extrabold text-x-text">
                 {isBn ? 'অ্যাপ হিসেবে ইনস্টল করুন (PWA)' : 'Install as Web App (PWA)'}
               </div>
-              <div className="text-xs text-neutral-500">
+              <div className="text-xs text-x-muted">
                 {isInstalled
                   ? isBn
                     ? 'অ্যাপটি ইতিমধ্যে হোম স্ক্রিনে ইনস্টল করা আছে'
@@ -72,7 +72,7 @@ export function PWAInstallButton({ language, variant = 'compact' }: PWAInstallBu
             </div>
           </div>
 
-          {isInstalled && <CheckCircle2 className="h-5 w-5 shrink-0" />}
+          {isInstalled && <CheckCircle2 className="h-5 w-5 shrink-0 text-x-accent-fg" />}
         </div>
 
         {!isInstalled && (
@@ -81,7 +81,7 @@ export function PWAInstallButton({ language, variant = 'compact' }: PWAInstallBu
             onClick={() => {
               void handleInstallClick();
             }}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-black py-2.5 text-xs font-extrabold text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+            className="mt-3 flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-x-accent py-2.5 text-xs font-extrabold text-white transition hover:bg-x-accent-hover"
           >
             <Download className="h-4 w-4" />
             <span>
@@ -122,11 +122,11 @@ function InstallGuideModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-2xl border border-neutral-300 bg-white p-5 text-black shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-sm rounded-2xl border border-x-border-strong bg-x-bg p-5 text-x-text">
+        <div className="flex items-center justify-between border-b border-x-border pb-3">
           <div className="flex items-center gap-2">
-            <Share className="h-4 w-4" />
+            <Share className="h-4 w-4 text-x-accent-fg" />
             <h3 className="text-sm font-extrabold">
               {isIOS
                 ? isBn
@@ -140,14 +140,14 @@ function InstallGuideModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 hover:bg-neutral-100 dark:hover:bg-neutral-900"
+            className="rounded-lg p-1.5 text-x-muted transition hover:bg-x-hover hover:text-x-text"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {isIOS ? (
-          <ol className="mt-3 space-y-2 text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">
+          <ol className="mt-3 space-y-2 text-xs leading-relaxed text-x-text">
             <li>
               {isBn
                 ? '১. Safari টুলবারের Share আইকনে ট্যাপ করুন।'
@@ -163,7 +163,7 @@ function InstallGuideModal({
             </li>
           </ol>
         ) : (
-          <ol className="mt-3 space-y-2 text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">
+          <ol className="mt-3 space-y-2 text-xs leading-relaxed text-x-text">
             <li>
               {isBn
                 ? '১. Chrome / Edge-এর অ্যাড্রেস বারের ইনস্টল আইকন অথবা মেনু (⋮) খুলুন।'
@@ -180,7 +180,7 @@ function InstallGuideModal({
         <button
           type="button"
           onClick={onClose}
-          className="mt-4 w-full rounded-xl bg-black py-2.5 text-xs font-bold text-white dark:bg-white dark:text-black"
+          className="mt-4 min-h-[40px] w-full rounded-xl bg-x-accent py-2.5 text-xs font-bold text-white transition hover:bg-x-accent-hover"
         >
           {isBn ? 'ঠিক আছে' : 'Got it'}
         </button>
@@ -196,8 +196,8 @@ export function OfflineIndicator({ language }: { language: AppLanguage }) {
   const isBn = language === 'BANGLA';
 
   return (
-    <div className="fixed bottom-20 left-4 z-40 flex items-center gap-2 rounded-xl border border-white/25 bg-black px-3 py-1.5 text-xs font-bold text-white shadow-lg dark:border-black/25 dark:bg-white dark:text-black">
-      <WifiOff className="h-3.5 w-3.5" />
+    <div className="fixed bottom-20 left-4 z-40 flex items-center gap-2 rounded-xl border border-x-border-strong bg-x-surface px-3 py-1.5 text-xs font-bold text-x-text">
+      <WifiOff className="h-3.5 w-3.5 text-amber-500" />
       <span>{isBn ? 'অফলাইন মোড — ক্যাশ ডেটা ব্যবহৃত হচ্ছে' : 'Offline Mode — Cached data active'}</span>
     </div>
   );

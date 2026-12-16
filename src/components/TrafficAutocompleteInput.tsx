@@ -180,8 +180,8 @@ export function TrafficAutocompleteInput({
 
   return (
     <div className="relative w-full">
-      <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-900">
-        <Search className="h-4 w-4 shrink-0 text-neutral-500" />
+      <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-x-border-strong bg-x-surface px-3 focus-within:border-x-accent-border focus-within:ring-1 focus-within:ring-x-accent-border">
+        <Search className="h-4 w-4 shrink-0 text-x-muted" />
         <input
           type="text"
           value={queryText}
@@ -204,17 +204,17 @@ export function TrafficAutocompleteInput({
               void handleSelect(suggestions[0]);
             }
           }}
-          className="w-full bg-transparent py-2.5 text-sm font-medium text-black outline-none placeholder:text-neutral-400 dark:text-white dark:placeholder:text-neutral-500"
+          className="w-full bg-transparent py-2.5 text-sm font-medium text-x-text outline-none placeholder:text-x-muted"
         />
         {isLoading && (
-          <RotateCw className="h-4 w-4 shrink-0 animate-spin text-neutral-400" />
+          <RotateCw className="h-4 w-4 shrink-0 animate-spin text-x-accent-fg" />
         )}
         {queryText && (
           <button
             type="button"
             onClick={handleClear}
             aria-label={isBn ? 'মুছুন' : 'Clear destination'}
-            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-black dark:hover:bg-neutral-800 dark:hover:text-white"
+            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-x-muted transition hover:bg-x-hover hover:text-x-text"
           >
             <X className="h-4 w-4" />
           </button>
@@ -224,7 +224,7 @@ export function TrafficAutocompleteInput({
       {errorMsg && (
         <div
           role="alert"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+          className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-500"
         >
           <span>{errorMsg}</span>
           <button
@@ -234,7 +234,7 @@ export function TrafficAutocompleteInput({
               setErrorMsg(null);
               setRetryCount((c) => c + 1);
             }}
-            className="shrink-0 font-bold underline"
+            className="shrink-0 font-bold text-x-accent-fg underline"
           >
             {isBn ? 'আবার চেষ্টা' : 'Retry'}
           </button>
@@ -242,7 +242,7 @@ export function TrafficAutocompleteInput({
       )}
 
       {isOpen && suggestions.length > 0 && (
-        <ul className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-neutral-200 bg-white py-1 shadow-xl dark:border-neutral-800 dark:bg-neutral-950">
+        <ul className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-x-border-strong bg-x-bg py-1">
           {suggestions.map((suggestion) => {
             const pred = suggestion.placePrediction;
             if (!pred) return null;
@@ -253,10 +253,10 @@ export function TrafficAutocompleteInput({
                   onClick={() => {
                     void handleSelect(suggestion);
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition hover:bg-x-hover"
                 >
-                  <MapPin className="h-4 w-4 shrink-0 text-neutral-500" />
-                  <span className="truncate font-medium text-black dark:text-white">
+                  <MapPin className="h-4 w-4 shrink-0 text-x-accent-fg" />
+                  <span className="truncate font-medium text-x-text">
                     {pred.text.text}
                   </span>
                 </button>
