@@ -154,6 +154,8 @@ export function AdminPanelScreen({
   const [loadingGlobal, setLoadingGlobal] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
+  const [usersReady, setUsersReady] = useState(false);
+  const [userListError, setUserListError] = useState<string | null>(null);
   const [allPayments, setAllPayments] = useState<PaymentRequestEntity[]>([]);
   const [allMessages, setAllMessages] = useState<AdminMessageEntity[]>([]);
 
@@ -266,15 +268,12 @@ export function AdminPanelScreen({
     setLoadingGlobal(true);
     setLoadError(null);
     try {
-      const [uList, pList, mList] = await Promise.all([
-        adminFirestore.fetchAllUsers(150),
+      const [pList, mList] = await Promise.all([
         adminFirestore.fetchAllPaymentRequests(150),
         adminFirestore.fetchAllMessages(200),
       ]);
-      setUsers(uList);
       setAllPayments(pList);
       setAllMessages(mList);
-      setSelectedUid((prev) => (prev && uList.some((u) => u.uid === prev) ? prev : uList[0]?.uid ?? null));
     } catch (err) {
       console.error(err);
       setLoadError(
@@ -290,6 +289,31 @@ export function AdminPanelScreen({
   useEffect(() => {
     void loadGlobalData();
   }, [loadGlobalData]);
+
+  useEffect(() => {
+    const unsubscribe = adminFirestore.subscribeAdminUsers(
+      150,
+      (userList) => {
+        setUsers(userList);
+        setUsersReady(true);
+        setUserListError(null);
+        setSelectedUid((prev) =>
+          prev && userList.some((user) => user.uid === prev) ? prev : userList[0]?.uid ?? null,
+        );
+      },
+      (error) => {
+        console.error(error);
+        setUsersReady(true);
+        setUserListError(
+          isBn
+            ? 'ফায়ারস্টোর থেকে ইউজার তালিকা লোড করা যায়নি। যাচাইকৃত অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন নিশ্চিত করুন।'
+            : 'Failed to load the user list from Firestore. Ensure you are signed in with the verified admin account.',
+        );
+      },
+    );
+
+    return unsubscribe;
+  }, [isBn]);
 
   const loadSelectedBundle = useCallback(async (uid: string, forceResetForms = false) => {
     setLoadingBundle(true);
@@ -939,11 +963,14 @@ export function AdminPanelScreen({
         ))}
       </div>
 
-      {loadError && (
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs font-semibold text-red-500">
-          {loadError}
+      {[loadError, userListError].filter(Boolean).map((error) => (
+        <div
+          key={error}
+          className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs font-semibold text-red-500"
+        >
+          {error}
         </div>
-      )}
+      ))}
 
       {/* SECTION 1: USERS & FULL CRUD INSPECTOR */}
       {section === 'USERS' && (
@@ -978,7 +1005,7 @@ export function AdminPanelScreen({
             </div>
 
             <div className="mt-3 max-h-[540px] divide-y divide-x-border overflow-y-auto">
-              {loadingGlobal ? (
+              {loadingGlobal || !usersReady ? (
                 <div className="space-y-2 py-4">
                   {[1, 2, 3, 4].map((n) => (
                     <div key={n} className="h-14 animate-pulse rounded-xl bg-x-hover" />
