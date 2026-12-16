@@ -1137,8 +1137,8 @@ export function useCarHisabStore() {
     const next: UserProfile = {
       ...userProfile,
       isFreeTrialActive: newActive,
-      subscriptionExpiryMillis: newActive ? now + 180 * 24 * 60 * 60 * 1000 : now - 1000,
-      trialMonthsRemaining: newActive ? 6 : 0,
+      subscriptionExpiryMillis: newActive ? now + 365 * 24 * 60 * 60 * 1000 : now - 1000,
+      trialMonthsRemaining: newActive ? 12 : 0,
     };
     setUserProfileState(next);
     localStorageRepo.setProfile(next);
