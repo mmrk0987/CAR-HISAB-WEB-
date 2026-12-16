@@ -94,6 +94,10 @@ export function buildUserDocPayload(
     birthDate: clampStr(profile.birthDate, MAX_BIRTH_DATE),
     driverPhone: clampStr(profile.driverPhone, MAX_PHONE),
     driverEmail: clampStr(profile.driverEmail, MAX_EMAIL),
+    bKashNumber: clampStr(profile.bKashNumber, MAX_PHONE),
+    nidNumber: clampStr(profile.nidNumber, MAX_DOC_NUM),
+    address: clampStr(profile.address, MAX_LOCATION),
+    emergencyContact: clampStr(profile.emergencyContact, MAX_PHONE),
     photoUrl: sanitizeRemotePhotoUrl(profile.profileImageUri),
     nidFrontAttached: Boolean(profile.nidFrontAttached),
     nidBackAttached: Boolean(profile.nidBackAttached),
@@ -295,6 +299,10 @@ function mapProfileFields(uData: DocumentData): Partial<UserProfile> {
     birthDate: String(uData.birthDate || ''),
     driverPhone: String(uData.driverPhone || ''),
     driverEmail: String(uData.driverEmail || ''),
+    bKashNumber: String(uData.bKashNumber || ''),
+    nidNumber: String(uData.nidNumber || ''),
+    address: String(uData.address || ''),
+    emergencyContact: String(uData.emergencyContact || ''),
     nidFrontAttached: Boolean(uData.nidFrontAttached),
     nidBackAttached: Boolean(uData.nidBackAttached),
     selfieAttached: Boolean(uData.selfieAttached),
@@ -304,7 +312,13 @@ function mapProfileFields(uData: DocumentData): Partial<UserProfile> {
     registrationDateMillis: Number(uData.registrationDateMillis) || Date.now(),
     subscriptionExpiryMillis: Number(uData.subscriptionExpiryMillis) || 0,
     userUniqueKey: String(uData.userUniqueKey || ''),
-    currentPlanName: String(uData.currentPlanName || ''),
+    currentPlanName: (() => {
+      const pn = String(uData.currentPlanName || '');
+      if (!pn || pn.toLowerCase().includes('life') || pn.toLowerCase().includes('lifetime') || pn.includes('আজীবন')) {
+        return 'ফ্রি — ১ বছর (Free for 1 year)';
+      }
+      return pn;
+    })(),
   };
 }
 
@@ -597,6 +611,10 @@ export const firestoreSync = {
       birthDate: clampStr(profile.birthDate, MAX_BIRTH_DATE),
       driverPhone: clampStr(profile.driverPhone, MAX_PHONE),
       driverEmail: clampStr(profile.driverEmail, MAX_EMAIL),
+      bKashNumber: clampStr(profile.bKashNumber, MAX_PHONE),
+      nidNumber: clampStr(profile.nidNumber, MAX_DOC_NUM),
+      address: clampStr(profile.address, MAX_LOCATION),
+      emergencyContact: clampStr(profile.emergencyContact, MAX_PHONE),
       nidFrontAttached: Boolean(profile.nidFrontAttached),
       nidBackAttached: Boolean(profile.nidBackAttached),
       selfieAttached: Boolean(profile.selfieAttached),

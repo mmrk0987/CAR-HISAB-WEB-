@@ -1207,6 +1207,42 @@ export function AdminPanelScreen({
                                 />
                               </div>
                             </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-x-text">{isBn ? 'বিকাশ/নগদ নম্বর' : 'bKash Number'}</label>
+                              <input
+                                value={editProfile.bKashNumber}
+                                onChange={(e) => updateEditProfile({ ...editProfile, bKashNumber: e.target.value })}
+                                placeholder="017XXXXXXXX"
+                                className="w-full rounded-xl border border-x-border-strong bg-x-bg px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-x-text">{isBn ? 'এনআইডি নম্বর' : 'NID Number'}</label>
+                              <input
+                                value={editProfile.nidNumber}
+                                onChange={(e) => updateEditProfile({ ...editProfile, nidNumber: e.target.value })}
+                                placeholder="NID Number"
+                                className="w-full rounded-xl border border-x-border-strong bg-x-bg px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-x-text">{isBn ? 'ঠিকানা' : 'Address'}</label>
+                              <input
+                                value={editProfile.address}
+                                onChange={(e) => updateEditProfile({ ...editProfile, address: e.target.value })}
+                                placeholder="Dhaka, Bangladesh"
+                                className="w-full rounded-xl border border-x-border-strong bg-x-bg px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-x-text">{isBn ? 'জরুরী যোগাযোগ' : 'Emergency Contact'}</label>
+                              <input
+                                value={editProfile.emergencyContact}
+                                onChange={(e) => updateEditProfile({ ...editProfile, emergencyContact: e.target.value })}
+                                placeholder="Emergency Phone"
+                                className="w-full rounded-xl border border-x-border-strong bg-x-bg px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+                              />
+                            </div>
                           </div>
 
                           {/* Verification Flags */}

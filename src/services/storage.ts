@@ -81,6 +81,10 @@ export function createDefaultProfile(): UserProfile {
     birthDate: '',
     driverPhone: '',
     driverEmail: '',
+    bKashNumber: '',
+    nidNumber: '',
+    address: '',
+    emergencyContact: '',
     profileImageUri: null,
     avatarSourceMode: 'GOOGLE',
     rememberEmail: true,
@@ -203,7 +207,9 @@ export const localStorageRepo = {
       ...safeParse(localStorage.getItem(scopedKey(KEYS.PROFILE, target)), {}),
     };
     p.isFreeTrialActive = true;
-    p.currentPlanName = 'ফ্রি — ১ বছর (Free for 1 year)';
+    if (!p.currentPlanName || p.currentPlanName.toLowerCase().includes('life') || p.currentPlanName.toLowerCase().includes('lifetime') || p.currentPlanName.includes('আজীবন')) {
+      p.currentPlanName = 'ফ্রি — ১ বছর (Free for 1 year)';
+    }
     if (!p.subscriptionExpiryMillis || p.subscriptionExpiryMillis < Date.now()) {
       p.subscriptionExpiryMillis = Date.now() + 365 * 24 * 60 * 60 * 1000;
     }

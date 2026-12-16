@@ -99,6 +99,10 @@ function mapUserDoc(uid: string, uData: DocumentData): AdminUserRecord {
     birthDate: String(uData.birthDate || ''),
     driverPhone: String(uData.driverPhone || ''),
     driverEmail: String(uData.driverEmail || ''),
+    bKashNumber: String(uData.bKashNumber || ''),
+    nidNumber: String(uData.nidNumber || ''),
+    address: String(uData.address || ''),
+    emergencyContact: String(uData.emergencyContact || ''),
     profileImageUri: uData.photoUrl ? String(uData.photoUrl) : null,
     rememberEmail: true,
     savedEmail: String(uData.driverEmail || ''),
@@ -112,7 +116,13 @@ function mapUserDoc(uid: string, uData: DocumentData): AdminUserRecord {
     registrationDateMillis: regMillis,
     subscriptionExpiryMillis: Number(uData.subscriptionExpiryMillis) || 0,
     userUniqueKey: String(uData.userUniqueKey || ''),
-    currentPlanName: String(uData.currentPlanName || ''),
+    currentPlanName: (() => {
+      const pn = String(uData.currentPlanName || '');
+      if (!pn || pn.toLowerCase().includes('life') || pn.toLowerCase().includes('lifetime') || pn.includes('আজীবন')) {
+        return 'ফ্রি — ১ বছর (Free for 1 year)';
+      }
+      return pn;
+    })(),
   };
 
   return {
@@ -546,6 +556,10 @@ export const adminFirestore = {
         birthDate: payload.birthDate,
         driverPhone: payload.driverPhone,
         driverEmail: payload.driverEmail,
+        bKashNumber: payload.bKashNumber,
+        nidNumber: payload.nidNumber,
+        address: payload.address,
+        emergencyContact: payload.emergencyContact,
         photoUrl: payload.photoUrl,
         nidFrontAttached: payload.nidFrontAttached,
         nidBackAttached: payload.nidBackAttached,

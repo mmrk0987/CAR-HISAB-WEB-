@@ -205,6 +205,10 @@ export interface UserProfile {
   birthDate: string;
   driverPhone: string;
   driverEmail: string;
+  bKashNumber: string;
+  nidNumber: string;
+  address: string;
+  emergencyContact: string;
   profileImageUri: string | null;
   avatarSourceMode?: AvatarSourceMode;
   rememberEmail: boolean;

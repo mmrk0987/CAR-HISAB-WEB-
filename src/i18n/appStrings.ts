@@ -293,7 +293,7 @@ export const AppStrings = {
   subStatus: (lang: AppLanguage) =>
     lang === 'BANGLA' ? 'সাবস্ক্রিপশন স্ট্যাটাস' : 'Subscription Status',
   freeTrialStatus: (lang: AppLanguage) =>
-    lang === 'BANGLA' ? 'ফ্রি ট্রায়াল সক্রিয় (৬ মাস বাকি)' : 'Free Trial Active (6 Months Left)',
+    lang === 'BANGLA' ? 'ফ্রি — ১ বছর সক্রিয় (Free for 1 Year)' : 'Free for 1 Year Active',
   expiredStatus: (lang: AppLanguage) =>
     lang === 'BANGLA' ? 'মেয়াদ শেষ হয়েছে - রিনিউ করুন' : 'Expired - Please Renew',
   paymentMethodsTitle: (lang: AppLanguage) =>

@@ -35,6 +35,10 @@ export function AdminCreateUserModal({
   const [driverName, setDriverName] = useState('');
   const [driverEmail, setDriverEmail] = useState('');
   const [driverPhone, setDriverPhone] = useState('');
+  const [bKashNumber, setBKashNumber] = useState('');
+  const [nidNumber, setNidNumber] = useState('');
+  const [address, setAddress] = useState('');
+  const [emergencyContact, setEmergencyContact] = useState('');
   const [carName, setCarName] = useState('');
   const [carModel, setCarModel] = useState('');
   const [carNumber, setCarNumber] = useState('');
@@ -58,6 +62,10 @@ export function AdminCreateUserModal({
       birthDate: '',
       driverPhone: driverPhone.trim(),
       driverEmail: driverEmail.trim().toLowerCase(),
+      bKashNumber: bKashNumber.trim(),
+      nidNumber: nidNumber.trim(),
+      address: address.trim(),
+      emergencyContact: emergencyContact.trim(),
       profileImageUri: null,
       rememberEmail: true,
       savedEmail: driverEmail.trim().toLowerCase(),
@@ -137,6 +145,46 @@ export function AdminCreateUserModal({
                 value={driverPhone}
                 onChange={(e) => setDriverPhone(e.target.value)}
                 placeholder="017XXXXXXXX"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'বিকাশ/নগদ নম্বর' : 'bKash Number'}</label>
+              <input
+                value={bKashNumber}
+                onChange={(e) => setBKashNumber(e.target.value)}
+                placeholder="017XXXXXXXX"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'এনআইডি নম্বর' : 'NID Number'}</label>
+              <input
+                value={nidNumber}
+                onChange={(e) => setNidNumber(e.target.value)}
+                placeholder="NID Number"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'ঠিকানা' : 'Address'}</label>
+              <input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Dhaka, Bangladesh"
+                className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-x-muted">{isBn ? 'জরুরী যোগাযোগ' : 'Emergency Contact'}</label>
+              <input
+                value={emergencyContact}
+                onChange={(e) => setEmergencyContact(e.target.value)}
+                placeholder="Emergency Phone"
                 className="w-full rounded-xl border border-x-border-strong bg-x-surface px-3 py-2 text-sm text-x-text placeholder:text-x-muted outline-none focus:border-x-accent-border focus:ring-1 focus:ring-x-accent-border"
               />
             </div>
