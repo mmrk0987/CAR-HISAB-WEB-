@@ -427,6 +427,13 @@ export function useCarHisabStore() {
       const promise = (async (): Promise<boolean> => {
         setIsCloudSyncing(true);
         try {
+          // Firestore rules check the ID token's email_verified claim. After an email/password
+          // user verifies, reload() updates user.emailVerified but the cached token keeps the
+          // stale claim until it is force-refreshed, which makes every Firestore call fail.
+          const tokenResult = await user.getIdTokenResult();
+          if (tokenResult.claims.email_verified !== true) {
+            await user.getIdToken(true);
+          }
           let bundle = await firestoreSync.loadUserCloudBundle(user.uid);
           const pendingMigration = localStorageRepo.getPendingAuthMigration(user.uid);
           if (pendingMigration && pendingMigration.email === (user.email || '').trim().toLowerCase()) {
@@ -631,14 +638,17 @@ export function useCarHisabStore() {
           return resolvedCompleted;
         } catch (err) {
           handleCloudAsyncError(err);
+          const isGoogleUser = user.providerData.some((p) => p.providerId === 'google.com');
+          const methodBn = isGoogleUser ? 'Google' : 'ইমেইল';
+          const methodEn = isGoogleUser ? 'Google' : 'email';
           setCloudSyncWarning(
             isQuotaExceededMessage(err)
               ? language === 'BANGLA'
-                ? 'Google লগইন সম্পন্ন হয়েছে, কিন্তু ফায়ারবেস ফ্রি কোটা শেষ থাকায় ক্লাউড সিঙ্ক অপেক্ষমাণ।'
-                : 'Signed in with Google, but cloud sync is paused because the daily Firestore quota is reached.'
+                ? `${methodBn} লগইন সম্পন্ন হয়েছে, কিন্তু ফায়ারবেস ফ্রি কোটা শেষ থাকায় ক্লাউড সিঙ্ক অপেক্ষমাণ।`
+                : `Signed in with ${methodEn}, but cloud sync is paused because the daily Firestore quota is reached.`
               : language === 'BANGLA'
-                ? 'Google লগইন সম্পন্ন হয়েছে, তবে ক্লাউড সিঙ্ক করা যায়নি। সেটিংস থেকে আবার চেষ্টা করুন।'
-                : 'Signed in with Google, but cloud sync encountered an error. You can retry from Settings.',
+                ? `${methodBn} লগইন সম্পন্ন হয়েছে, তবে ক্লাউড সিঙ্ক করা যায়নি। সেটিংস থেকে আবার চেষ্টা করুন।`
+                : `Signed in with ${methodEn}, but cloud sync encountered an error. You can retry from Settings.`,
           );
           return fallbackCompleted;
         } finally {
@@ -1310,6 +1320,9 @@ export function useCarHisabStore() {
     try {
       await reload(user);
       const refreshedUser = auth.currentUser ?? user;
+      if (refreshedUser.emailVerified) {
+        await refreshedUser.getIdToken(true);
+      }
       setFirebaseUser(refreshedUser);
       if (!refreshedUser.emailVerified) return false;
       const completed = await hydrateOrSeedCloudUser(refreshedUser);
